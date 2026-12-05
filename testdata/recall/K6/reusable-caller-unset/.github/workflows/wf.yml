@@ -1,0 +1,9 @@
+# Neither the caller nor the reusable workflow sets permissions,
+# so the called jobs get the repository default.
+# Source: GitHub Docs, "Reusing workflow configurations" (the caller's token permissions pass to
+# the called workflow).
+name: reusable-caller-unset
+on: push
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml

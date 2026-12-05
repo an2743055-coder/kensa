@@ -1,0 +1,17 @@
+# A "/build" comment fetches pull/N/head with git and builds it.
+# Source: GitHub Security Lab, "New vulnerability patterns and mitigation
+# strategies" (2025).
+name: build-command
+on: issue_comment
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event.issue.pull_request && contains(github.event.comment.body, '/build')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          git fetch origin pull/${{ github.event.issue.number }}/head:pr
+          git checkout pr
+          ./build.sh

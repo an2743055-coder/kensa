@@ -1,0 +1,11 @@
+# GitHub's own action by tag.
+# Source: GitHub Docs, "Secure use reference" (pin actions to a full-length commit SHA).
+name: first-party-tag
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4

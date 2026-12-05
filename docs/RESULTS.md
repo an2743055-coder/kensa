@@ -7,6 +7,40 @@ problems go to their owners privately.
 
 Reproduce it with `scripts/scan-top.sh OUT 150` and `scripts/summarize.py OUT`.
 
+## Recall: what Kensa misses
+
+Precision (below) says how many findings are right; recall says how many
+real problems Kensa finds. [testdata/recall](../testdata/recall) holds 86
+minimal repositories, each with one known problem for one check, written
+from public write-ups and GitHub's documentation (sources per case in the
+README there). No case is copied from, or names, a real repository.
+
+A case counts as found when Kensa reports its check anywhere in the case, at
+any severity. `go test ./internal/scan -run TestRecall -v` scans every case;
+CI fails if a case changes from found to missed (or back) without this page
+being updated.
+
+Measured on v0.1.1, before any change:
+
+| Check | Cases | Found | Recall | Severity of what was found |
+|---|---|---|---|---|
+| K1 dangerous-checkout | 15 | 12 | 80% | 9 critical, 1 high, 1 medium, 1 info |
+| K2 oidc-broad-trust | 13 | 12 | 92% | 7 critical, 4 medium, 1 low |
+| K3 script-injection | 24 | 20 | 83% | 13 high, 7 medium |
+| K4 hardcoded-secret | 17 | 11 | 65% | 8 high, 3 medium |
+| K5 unpinned-action | 10 | 9 | 90% | 7 high, 1 medium, 1 low |
+| K6 excessive-permissions | 7 | 5 | 71% | 3 medium, 2 low |
+| **All** | **86** | **69** | **80%** | |
+
+The 17 misses: `K1/prt-git-fetch-sha`, `K1/reusable-checkout-input`,
+`K1/workflow-run-artifact-exec`, `K2/terraform`, `K3/composite-action`,
+`K3/env-var-to-github-env`, `K3/reusable-input`, `K3/step-output`,
+`K4/basic-auth-url-run`, `K4/container-registry-password`,
+`K4/dispatch-input-default`, `K4/docker-login-run`, `K4/gitlab-token-run`,
+`K4/short-password-env`, `K5/composite-inner`, `K6/all-scopes-write`,
+`K6/reusable-caller-unset`. The reason for each is in
+`internal/scan/recall_test.go`.
+
 ## What was scanned
 
 - 150 repositories, 125 of them with workflows

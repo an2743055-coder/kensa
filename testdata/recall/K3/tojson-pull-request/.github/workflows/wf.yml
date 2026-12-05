@@ -1,0 +1,11 @@
+# The whole PR object, title and body included, in a shell script.
+# Source: GitHub Security Lab, "Untrusted input" (2021).
+name: tojson-pull-request
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo '${{ toJSON(github.event.pull_request) }}' > pr.json

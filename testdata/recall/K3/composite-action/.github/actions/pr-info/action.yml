@@ -1,0 +1,7 @@
+name: pr-info
+description: Print the pull request's branch.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: git pull origin ${{ github.head_ref }}

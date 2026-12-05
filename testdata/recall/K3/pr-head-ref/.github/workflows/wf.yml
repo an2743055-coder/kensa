@@ -1,0 +1,11 @@
+# The fork's branch name (from the event) in a privileged workflow.
+# Source: GitHub Docs, "Secure use reference" (untrusted input list).
+name: pr-head-ref
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "branch=${{ github.event.pull_request.head.ref }}" >> "$GITHUB_OUTPUT"

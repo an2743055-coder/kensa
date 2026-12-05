@@ -1,0 +1,11 @@
+# A short commit SHA, which is not an immutable pin.
+# Source: GitHub Docs, "Secure use reference" (pin actions to a full-length commit SHA).
+name: short-sha
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/setup-tool@a1b2c3d

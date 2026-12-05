@@ -1,0 +1,11 @@
+# A third-party action by branch.
+# Source: CVE-2025-30066 (an action's tags were moved to malicious code, March 2025).
+name: third-party-branch
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/setup-tool@main

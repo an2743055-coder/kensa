@@ -1,0 +1,16 @@
+# The title is read safely through env, but copied into a step output, and the
+# output is pasted into a later script with ${{ }}.
+# Source: GitHub Security Lab, "Untrusted input" (2021).
+name: label
+on: issues
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - id: meta
+        env:
+          TITLE: ${{ github.event.issue.title }}
+        run: echo "title=$TITLE" >> "$GITHUB_OUTPUT"
+      - run: echo "Labelling ${{ steps.meta.outputs.title }}"

@@ -1,0 +1,14 @@
+# The workflow is pinned, but the local composite action it calls uses a
+# third-party action by tag.
+# Source: CVE-2025-30154 (an action's tag was moved, reaching other projects
+# through composite actions that used it, March 2025).
+name: lint
+on: push
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/lint

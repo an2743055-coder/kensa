@@ -1,0 +1,13 @@
+# A Stripe live secret key in env.
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: stripe-live-env
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    env:
+      STRIPE_SECRET_KEY: FAKE_SECRET(stripe-live-key)
+    steps:
+      - run: npm run e2e

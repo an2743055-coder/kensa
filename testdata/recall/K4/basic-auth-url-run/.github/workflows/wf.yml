@@ -1,0 +1,11 @@
+# A password in a git remote URL.
+# Source: CWE-798, Use of Hard-coded Credentials.
+name: basic-auth-url-run
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: git push https://deploy-bot:Zx7Lq2Wp9Nf4Tb@git.acme-corp.io/app.git HEAD:main

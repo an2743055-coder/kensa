@@ -1,0 +1,12 @@
+# github.head_ref in a privileged workflow (the shape of the December 2024
+# PyPI release compromise).
+# Source: GitHub Security Lab, "Untrusted input" (2021).
+name: head-ref-prt
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: git pull origin ${{ github.head_ref }}

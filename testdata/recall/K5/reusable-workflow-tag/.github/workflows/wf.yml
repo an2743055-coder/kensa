@@ -1,0 +1,9 @@
+# A third-party reusable workflow by tag.
+# Source: CVE-2025-30066 (an action's tags were moved to malicious code, March 2025).
+name: reusable-workflow-tag
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: example-org/shared-workflows/.github/workflows/build.yml@v1

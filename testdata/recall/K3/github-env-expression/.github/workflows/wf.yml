@@ -1,0 +1,12 @@
+# An issue title written to GITHUB_ENV with ${{ }}.
+# Source: CodeQL query help, "Environment variable built from user-controlled
+# sources" (actions/envvar-injection).
+name: github-env-expression
+on: issues
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TITLE=${{ github.event.issue.title }}" >> "$GITHUB_ENV"

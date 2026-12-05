@@ -1,0 +1,23 @@
+# Every scope listed as write, which is write-all spelled out.
+# Source: GitHub Docs, "Use GITHUB_TOKEN for authentication in workflows".
+name: all-scopes-write
+on: push
+permissions:
+  actions: write
+  checks: write
+  contents: write
+  deployments: write
+  discussions: write
+  issues: write
+  packages: write
+  pages: write
+  pull-requests: write
+  repository-projects: write
+  security-events: write
+  statuses: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make

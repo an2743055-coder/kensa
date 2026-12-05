@@ -1,0 +1,12 @@
+# The injection is in a local composite action, called from a privileged
+# workflow.
+# Source: GitHub Security Lab, "Untrusted input" (2021).
+name: format
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/pr-info

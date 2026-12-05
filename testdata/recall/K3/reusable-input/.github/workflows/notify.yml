@@ -1,0 +1,15 @@
+name: notify
+on:
+  workflow_call:
+    inputs:
+      title:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "New PR: ${{ inputs.title }}"

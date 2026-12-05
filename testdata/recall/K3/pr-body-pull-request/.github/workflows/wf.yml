@@ -1,0 +1,11 @@
+# A PR body under pull_request (fork PRs get a read-only token).
+# Source: GitHub Docs, "Secure use reference" (untrusted input list).
+name: pr-body-pull-request
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.pull_request.body }}" > body.md
