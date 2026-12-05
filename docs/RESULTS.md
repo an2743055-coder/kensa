@@ -37,6 +37,10 @@ back) without this page being updated.
 ### Before and after
 
 The set was first run on v0.1.1, unchanged: it found **69 of 86 (80%)**.
+To reproduce that, put back the v0.1.1 rules and run the test, which then
+fails on the five fixed cases and prints the v0.1.1 table:
+`git checkout v0.1.1 -- internal/rules/k1_checkout.go internal/rules/k3_injection.go internal/rules/k4_secrets.go internal/rules/k6_permissions.go && go test ./internal/scan -run TestRecall`.
+
 Five of the 17 misses were cheap to fix and are fixed in v0.1.2:
 
 | Check | v0.1.1 | v0.1.2 | Fixed |
