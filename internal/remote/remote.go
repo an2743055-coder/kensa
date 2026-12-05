@@ -51,6 +51,9 @@ func Workflows(ctx context.Context, repo string) ([]scan.File, error) {
 		Path string `json:"path"`
 		Type string `json:"type"`
 		URL  string `json:"url"`
+		// DownloadURL is on raw.githubusercontent.com, which does not count
+		// against the API rate limit (5,000 requests an hour with a token).
+		DownloadURL string `json:"download_url"`
 	}
 	if err := json.Unmarshal(body, &entries); err != nil {
 		return nil, fmt.Errorf("list workflows of %s: %w", repo, err)
@@ -62,7 +65,14 @@ func Workflows(ctx context.Context, repo string) ([]scan.File, error) {
 		if e.Type != "file" || !(strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".yaml")) {
 			continue
 		}
-		data, status, err := get(ctx, e.URL, "application/vnd.github.raw+json")
+		data, status, err := []byte(nil), 0, error(nil)
+		if strings.HasPrefix(e.DownloadURL, "https://raw.githubusercontent.com/") {
+			data, status, err = get(ctx, e.DownloadURL, "*/*")
+		}
+		if err != nil || status != http.StatusOK {
+			// Fall back to the API (private repositories need it).
+			data, status, err = get(ctx, e.URL, "application/vnd.github.raw+json")
+		}
 		if err != nil {
 			return nil, err
 		}

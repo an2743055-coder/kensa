@@ -16,31 +16,32 @@ mkdir -p "$out"
 
 export GITHUB_TOKEN=${GITHUB_TOKEN:-$(gh auth token)}
 
-# The search API returns 100 results per page.
-: > "$out/repos.txt"
-page=1
-while [ "$(wc -l < "$out/repos.txt")" -lt "$count" ]; do
-  gh api "search/repositories?q=stars:>10000&sort=stars&order=desc&per_page=100&page=$page" \
-    --jq '.items[] | select(.archived | not) | .full_name' >> "$out/repos.txt"
-  page=$((page + 1))
-done
-head -n "$count" "$out/repos.txt" > "$out/repos.tmp" && mv "$out/repos.tmp" "$out/repos.txt"
+# The search API returns 100 results per page. An existing repos.txt is
+# reused, so a second run (after a fix) scans exactly the same repositories.
+if [ ! -s "$out/repos.txt" ]; then
+  page=1
+  while [ "$(wc -l < "$out/repos.txt" 2>/dev/null || echo 0)" -lt "$count" ]; do
+    gh api "search/repositories?q=stars:>10000&sort=stars&order=desc&per_page=100&page=$page"       --jq '.items[] | select(.archived | not) | .full_name' >> "$out/repos.txt"
+    page=$((page + 1))
+  done
+  head -n "$count" "$out/repos.txt" > "$out/repos.tmp" && mv "$out/repos.tmp" "$out/repos.txt"
+fi
 
-n=0
-while read -r repo; do
-  n=$((n + 1))
-  file="$out/$(echo "$repo" | tr '/' '__').json"
-  if [ -s "$file" ]; then continue; fi # already scanned: resume after a failure
-  set +e
-  "$kensa" scan -repo "$repo" -format json -fail-on none > "$file.tmp" 2> "$out/errors.log.tmp"
-  code=$?
-  set -e
-  if [ $code -eq 0 ]; then
+# Scan 6 repositories at a time. A repository already scanned is skipped,
+# so the script can be run again after a failure.
+scan_one() {
+  repo=$1
+  file="$out/$(echo "$repo" | tr '/' '_').json"
+  [ -s "$file" ] && return 0
+  if "$kensa" scan -repo "$repo" -format json -fail-on none > "$file.tmp" 2> "$file.err"; then
     mv "$file.tmp" "$file"
   else
-    echo "$repo: $(cat "$out/errors.log.tmp")" >> "$out/errors.log"
+    echo "$repo: $(cat "$file.err")" >> "$out/errors.log"
     rm -f "$file.tmp"
   fi
-  printf '%3d/%d %s\n' "$n" "$count" "$repo"
-done < "$out/repos.txt"
-rm -f "$out/errors.log.tmp"
+  rm -f "$file.err"
+  echo "$repo"
+}
+export -f scan_one
+export out kensa
+xargs -P 6 -I{} bash -c 'scan_one "$1"' _ {} < "$out/repos.txt"

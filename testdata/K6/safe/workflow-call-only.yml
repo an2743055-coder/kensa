@@ -1,0 +1,15 @@
+# A reusable workflow: its jobs get the permissions its caller gives them.
+name: build
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make "$TARGET"
+        env:
+          TARGET: ${{ inputs.target }}

@@ -1,0 +1,12 @@
+# The branch name appears twice on one line: one finding, not two.
+name: sync branch
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git fetch origin ${{ github.head_ref }} # want: K3:medium
+          git checkout -B ${{ github.head_ref }} origin/${{ github.head_ref }} # want: K3:medium

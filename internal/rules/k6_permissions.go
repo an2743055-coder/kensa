@@ -47,7 +47,8 @@ func (r ExcessivePermissions) Check(w *workflow.Workflow) []Finding {
 			unset = append(unset, j.ID)
 		}
 	}
-	if w.Permissions == nil && len(unset) > 0 {
+	calledOnly := len(w.Events) == 1 && w.Events[0] == "workflow_call"
+	if w.Permissions == nil && len(unset) > 0 && !calledOnly { // a called workflow gets its caller's permissions
 		at := w.OnPos
 		if at.Line == 0 {
 			at = workflow.Pos{Line: 1, Col: 1}

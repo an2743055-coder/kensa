@@ -47,8 +47,11 @@ var (
 	secretKey = regexp.MustCompile(`(?i)(password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)$`)
 	// placeholder words mark values that are examples, not real secrets.
 	placeholder = regexp.MustCompile(`(?i)example|sample|dummy|fake|test|changeme|placeholder|your[_-]|xxxx|\*\*\*|<.*>|localhost`)
-	letter      = regexp.MustCompile(`[A-Za-z]`)
-	digit       = regexp.MustCompile(`[0-9]`)
+	// testKey marks names of throwaway test credentials, such as
+	// E2E_ADMIN_PASSWORD for a test server that only lives during the job.
+	testKey = regexp.MustCompile(`(?i)(^|[_-])(e2e|test|tests|testing|ci|dev|local|mock|dummy|fake|sample|demo|example|seed)([_-]|$)`)
+	letter  = regexp.MustCompile(`[A-Za-z]`)
+	digit   = regexp.MustCompile(`[0-9]`)
 )
 
 func (r HardcodedSecret) Check(w *workflow.Workflow) []Finding {
@@ -80,8 +83,8 @@ func (r HardcodedSecret) Check(w *workflow.Workflow) []Finding {
 		if parent != "env" && parent != "with" {
 			return
 		}
-		if inServiceContainer(keys) {
-			return // passwords of throwaway CI databases (services: postgres: env:)
+		if inServiceContainer(keys) || testKey.MatchString(keys[len(keys)-1]) {
+			return // passwords of throwaway CI databases and test servers
 		}
 		s := strings.TrimSpace(v.Str)
 		if !looksSecret(s) {

@@ -38,13 +38,23 @@ jobs:
 ```
 
 Kensa flags `actions/checkout` with a PR head `ref` or `repository`,
-`refs/pull/...` refs, and `gh pr checkout` / `git fetch ... pull/` in scripts.
+`refs/pull/...` refs, `gh pr checkout`, and `git fetch ... pull/...` when the
+same script then checks out, merges or resets to it. A fetch that only reads
+PR commits as data (`git show`, `git diff`) is not flagged.
+
+A `workflow_run` workflow is dangerous only when a workflow that fires it runs
+for pull requests (then `head_sha` is the fork's commit). Kensa looks up the
+workflows named in `workflow_run: workflows:` in the same scan and checks their
+triggers. Jobs gated with `github.event.workflow_run.event == 'push'` or
+`head_repository.full_name == github.repository` are skipped.
 
 | Severity | When |
 |---|---|
-| critical | `pull_request_target` or `issue_comment`, and a later step runs a command |
-| high | nothing runs after the checkout; or the job is gated on a label, actor or permission check (a fork author can push new code after the check passes); or the trigger is `workflow_run` (critical only if the triggering workflow runs for forks, which Kensa cannot see) |
-| info | the ref is an expression Kensa cannot resolve, such as a step output |
+| critical | a later step runs a command or a local action (`uses: ./...`) |
+| high | as above, but the job needs an `environment` (which can require approval) or is gated on a label, actor or permission check (a fork author can push new code after the check passes) |
+| medium | only published actions run afterwards; a build action can still execute the fork's files (a Dockerfile, a build script) |
+| info | the ref is an expression Kensa cannot resolve (a step output), or the workflow that fires a `workflow_run` is not in the scan |
+| none | nothing runs after the checkout |
 
 **Fix:** build and test pull requests with the `pull_request` trigger, which
 gives fork code a read-only token and no secrets. If a privileged step is
@@ -97,7 +107,8 @@ and author names, wiki page names. It also catches whole objects such as
 `toJSON(github.event.comment)`.
 
 It only reports a value the workflow's triggers can carry: an issue title in
-a workflow that runs only on `push` is always empty.
+a workflow that runs only on `push` is always empty. A value used twice on
+one line is reported once.
 
 | Severity | Trigger |
 |---|---|
@@ -122,8 +133,10 @@ as data:
 | high | a known credential format: AWS access key IDs, GitHub tokens, Slack tokens and webhooks, Stripe live keys, Google API keys, npm tokens, private keys |
 | medium | a literal value under a secret-like name in `env:` or `with:` (`API_KEY`, `password`, `token`), when it is one word of 12+ characters mixing letters and digits, with no placeholder words |
 
-Values under `services:` and `container:` are skipped: those are passwords
-for throwaway CI databases. Reports show only the first four characters.
+Values under `services:` and `container:`, and names marking test values
+(`E2E_ADMIN_PASSWORD`, `TEST_TOKEN`, `CI_...`, `MOCK_...`), are skipped: those
+are credentials for throwaway databases and test servers that live only during
+the job. Reports show only the first four characters.
 
 **Fix:** revoke the credential (it stays in git history), store the new one
 as an encrypted secret, and read it with `${{ secrets.NAME }}`.
@@ -158,7 +171,7 @@ compromised (K3, K5), the token's permissions are what the attacker gets.
 | Severity | What |
 |---|---|
 | medium | `permissions: write-all` on the workflow or a job |
-| low | no `permissions:` at the top and some jobs without their own (reported once per file; it depends on a repository setting Kensa cannot see) |
+| low | no `permissions:` at the top and some jobs without their own (reported once per file; it depends on a repository setting Kensa cannot see). Not reported for reusable workflows (`on: workflow_call` only), which get their caller's permissions |
 
 **Fix:**
 

@@ -1,0 +1,16 @@
+# Fetches the PR's commits but only reads them as data (merge-base, show, diff): no PR code runs.
+name: compare data
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: |
+          git fetch origin pull/${{ github.event.pull_request.number }}/head:pr
+          base=$(git merge-base origin/main pr)
+          git diff --stat "$base" pr
+          git show pr:data/sites.json > sites.head.json
+          python3 scripts/compare.py sites.head.json

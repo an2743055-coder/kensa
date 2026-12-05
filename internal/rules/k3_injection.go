@@ -47,10 +47,18 @@ func (r ScriptInjection) Check(w *workflow.Workflow) []Finding {
 
 func (r ScriptInjection) scan(w *workflow.Workflow, s *workflow.Step, v workflow.Value, where string) []Finding {
 	var out []Finding
+	seen := map[string]bool{} // one finding per line and value, even if it is used twice there
 	for _, e := range expr.Find(v.Str) {
 		t, ok := tainted(w, e.Body)
 		if !ok {
 			continue
+		}
+		text := v.Str[e.Start:e.End]
+		at := w.Locate(v, e.Start, text)
+		if k := fmt.Sprint(at.Line, t.ref); seen[k] {
+			continue
+		} else {
+			seen[k] = true
 		}
 		sev, why := Medium, "fork pull requests get a read-only token and no secrets, so the damage is limited"
 		if anyPrivileged(t.events) {
@@ -59,8 +67,7 @@ func (r ScriptInjection) scan(w *workflow.Workflow, s *workflow.Step, v workflow
 			why = "only people who can push (or whose commits get merged) control this value"
 		}
 		name := envName(t.input)
-		text := v.Str[e.Start:e.End]
-		out = append(out, finding(r.Meta(), sev, w.Path, w.Locate(v, e.Start, text),
+		out = append(out, finding(r.Meta(), sev, w.Path, at,
 			fmt.Sprintf("%s in step %q reads %s, which outsiders control (trigger: %s); %s",
 				where, s.Label(), t.ref, strings.Join(t.events, ", "), why),
 			fmt.Sprintf("Add `%s: %s` under the step's env: and use \"$%s\" in the script instead.", name, text, name)))

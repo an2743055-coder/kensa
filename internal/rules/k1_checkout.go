@@ -60,8 +60,18 @@ var safeRefs = []string{
 
 var (
 	pullRefPattern = regexp.MustCompile(`refs/pull/`)
-	prCheckoutCmd  = regexp.MustCompile(`\bgh\s+pr\s+checkout\b|\bgit\s+fetch\b[^\n]*\bpull/`)
-	gateWords      = regexp.MustCompile(`(?i)labels|author_association|github\.actor\b|github\.triggering_actor|permission`)
+	ghPRCheckout   = regexp.MustCompile(`\bgh\s+pr\s+checkout\b`)
+	gitFetchPull   = regexp.MustCompile(`\bgit\s+fetch\b[^\n]*\bpull/`)
+	// gitUseRef puts fetched commits into the working tree. Without it, a
+	// fetch only reads PR commits as data (git show, git diff), which is safe.
+	gitUseRef = regexp.MustCompile(`\bgit\s+(checkout|switch|merge|rebase|cherry-pick|reset\s+--hard|worktree\s+add)(\s|$)`)
+	gateWords = regexp.MustCompile(`(?i)labels|author_association|github\.actor\b|github\.triggering_actor|permission`)
+	// sameRepoGate limits a workflow_run job to runs from this repository's
+	// own branches, where the checked-out code is not a fork's.
+	sameRepoGate = regexp.MustCompile(`(?i)workflow_run\.event\s*==\s*'(push|schedule|workflow_dispatch|release)'|workflow_run\.head_repository\.full_name\s*==\s*github\.repository|workflow_run\.head_repository\.fork\s*==\s*false|!\s*github\.event\.workflow_run\.head_repository\.fork`)
+	// prTriggers are events whose runs check out a fork's code, so a
+	// workflow_run fired by them carries the fork's head_sha.
+	prTriggers = []string{"pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment"}
 )
 
 func (r DangerousCheckout) Check(w *workflow.Workflow) []Finding {
@@ -69,8 +79,28 @@ func (r DangerousCheckout) Check(w *workflow.Workflow) []Finding {
 	if trig == "" {
 		return nil
 	}
+	// A workflow_run is only dangerous if a workflow that fires it runs for
+	// pull requests. Kensa looks for those workflows in the same scan.
+	via, missing := "", ""
+	if trig == "workflow_run" {
+		via, missing = triggerSource(w)
+		if via == "" && missing == "" {
+			if !w.HasEvent("issue_comment") {
+				return nil // every triggering workflow was found, and none runs for pull requests
+			}
+			trig = "issue_comment"
+		}
+	}
+	prefix := trig + " workflow"
+	if via != "" {
+		prefix = fmt.Sprintf("workflow_run workflow (fired by %q, which runs for pull requests)", via)
+	}
+
 	var out []Finding
 	for _, j := range w.Jobs {
+		if trig == "workflow_run" && j.If != nil && sameRepoGate.MatchString(j.If.Str) {
+			continue // only runs for this repository's own pushes
+		}
 		for i, s := range j.Steps {
 			var reason string
 			var at workflow.Pos
@@ -90,12 +120,13 @@ func (r DangerousCheckout) Check(w *workflow.Workflow) []Finding {
 						reason, at, unclear = fmt.Sprintf("checks out ref %q, which Kensa cannot resolve", v.Str), v.Pos, true
 					}
 				}
-			case s.Run != nil && prCheckoutCmd.MatchString(s.Run.Str):
-				loc := prCheckoutCmd.FindStringIndex(s.Run.Str)
-				text := s.Run.Str[loc[0]:loc[1]]
-				reason, at = fmt.Sprintf("fetches pull request code with %q", text), w.Locate(*s.Run, loc[0], text)
-				// Commands after it in the same script run inside that checkout.
-				sameScript = strings.TrimSpace(s.Run.Str[loc[1]:]) != "" && strings.Contains(s.Run.Str[loc[1]:], "\n")
+			case s.Run != nil:
+				if loc := prCheckoutIn(s.Run.Str); loc != nil {
+					text := s.Run.Str[loc[0]:loc[1]]
+					reason, at = fmt.Sprintf("checks out pull request code with %q", text), w.Locate(*s.Run, loc[0], text)
+					// Commands after it in the same script run inside that checkout.
+					sameScript = strings.Contains(strings.TrimRight(s.Run.Str[loc[1]:], " \n"), "\n")
+				}
 			}
 			if reason == "" {
 				continue
@@ -103,28 +134,73 @@ func (r DangerousCheckout) Check(w *workflow.Workflow) []Finding {
 
 			if unclear {
 				out = append(out, finding(r.Meta(), Info, w.Path, at,
-					fmt.Sprintf("%s workflow: step %q %s; check by hand that it is not pull request code", trig, s.Label(), reason),
+					fmt.Sprintf("%s: step %q %s; check by hand that it is not pull request code", prefix, s.Label(), reason),
 					"If this can be a pull request's commit, do not run anything from the checkout in this workflow."))
 				continue
 			}
-			runs := sameScript || runsCodeAfter(j.Steps[i+1:])
+			if missing != "" {
+				out = append(out, finding(r.Meta(), Info, w.Path, at,
+					fmt.Sprintf("workflow_run workflow: step %q %s; it is fired by %q, which is not in this scan, and is dangerous only if that workflow runs for pull requests",
+						s.Label(), reason, missing),
+					"If the triggering workflow runs for pull requests, do not run anything from this checkout."))
+				continue
+			}
+
+			kind, action := "code", ""
+			if !sameScript {
+				kind, action = runsAfter(j.Steps[i+1:])
+			}
+			if kind == "none" {
+				continue // checked out but nothing runs: the files are only read
+			}
 			gated := (j.If != nil && gateWords.MatchString(j.If.Str)) || (s.If != nil && gateWords.MatchString(s.If.Str))
 			sev, tail := Critical, "and later steps run code from it"
 			switch {
-			case !runs:
-				sev, tail = High, "no later step in this job runs a command, but any action reading the files is exposed"
+			case kind == "action":
+				sev, tail = Medium, fmt.Sprintf("and a later action (%s) may run code from it, for example a build or install", action)
+			case j.Environment != "":
+				sev, tail = High, fmt.Sprintf("and later steps run code from it; the job needs the %q environment, so a reviewer's approval may be required first", j.Environment)
 			case gated:
 				sev, tail = High, "and later steps run code from it; it is gated on a label, actor or permission check, which a fork author can race by pushing after the check"
-			case trig == "workflow_run":
-				sev, tail = High, "and later steps run code from it; this is critical if the workflow that triggers it runs for fork pull requests"
 			}
 			out = append(out, finding(r.Meta(), sev, w.Path, at,
-				fmt.Sprintf("%s workflow: step %q %s, %s", trig, s.Label(), reason, tail),
+				fmt.Sprintf("%s: step %q %s, %s", prefix, s.Label(), reason, tail),
 				"Use the pull_request trigger for building and testing PR code. If a privileged step is needed, "+
 					"split it into a workflow_run workflow that only reads results, never code."))
 		}
 	}
 	return out
+}
+
+// prCheckoutIn finds a command in a script that puts pull request code in
+// the working tree: gh pr checkout, or a fetch of pull/... followed by a
+// checkout, merge or reset.
+func prCheckoutIn(script string) []int {
+	if loc := ghPRCheckout.FindStringIndex(script); loc != nil {
+		return loc
+	}
+	if loc := gitFetchPull.FindStringIndex(script); loc != nil && gitUseRef.MatchString(script[loc[1]:]) {
+		return loc
+	}
+	return nil
+}
+
+// triggerSource finds, among the workflows that fire this workflow_run, one
+// that runs for pull requests (via), or one not found in this scan (missing).
+func triggerSource(w *workflow.Workflow) (via, missing string) {
+	if len(w.RunSources) == 0 {
+		return "", "(no workflows listed)"
+	}
+	for _, name := range w.RunSources {
+		src, ok := w.Repo.Lookup(name)
+		switch {
+		case !ok:
+			missing = name
+		case src.HasEvent(prTriggers...):
+			return name, ""
+		}
+	}
+	return "", missing
 }
 
 func privilegedTrigger(w *workflow.Workflow) string {
@@ -176,16 +252,19 @@ func hasUnknownRef(s string) bool {
 	return false
 }
 
-// runsCodeAfter reports whether any of the steps can run code from the
-// checked-out files: a shell command, or a local action (uses: ./...).
-func runsCodeAfter(steps []*workflow.Step) bool {
+// runsAfter says what the later steps of a job do with the checked-out
+// files: "code" when a script or a local action (uses: ./...) runs, which can
+// execute them; "action" when only published actions run, which may (a
+// build action runs the Dockerfile); "none" when nothing runs at all.
+func runsAfter(steps []*workflow.Step) (kind, action string) {
+	kind = "none"
 	for _, s := range steps {
-		if s.Run != nil {
-			return true
+		if s.Run != nil || (s.Uses != nil && strings.HasPrefix(s.Uses.Str, "./")) {
+			return "code", ""
 		}
-		if s.Uses != nil && strings.HasPrefix(s.Uses.Str, "./") {
-			return true
+		if s.Uses != nil && kind == "none" {
+			kind, action = "action", s.Label()
 		}
 	}
-	return false
+	return kind, action
 }

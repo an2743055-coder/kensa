@@ -92,23 +92,49 @@ func isWorkflowPath(rel string) bool {
 
 // Run checks the files. A workflow file is one under .github/workflows, or
 // any YAML file that is not a trust policy (so a single file can be scanned).
+// All workflows are parsed first, so rules can look across files (K1
+// follows a workflow_run trigger back to the workflow that fires it).
 func Run(files []File) Result {
 	var res Result
+	type parsed struct {
+		file File
+		w    *workflow.Workflow
+	}
+	var workflows []parsed
 	for _, f := range files {
 		res.Files++
-		var found []rules.Finding
-		var err error
 		if !isWorkflowPath(f.Path) && rules.LooksLikeTrustPolicy(f.Data) {
-			found, err = rules.CheckTrustPolicy(f.Path, f.Data)
-		} else {
-			found, err = checkWorkflow(f)
+			found, err := rules.CheckTrustPolicy(f.Path, f.Data)
+			if err != nil {
+				res.Errors = append(res.Errors, err.Error())
+				continue
+			}
+			res.Findings = append(res.Findings, suppress(found, f.Data)...)
+			continue
 		}
+		w, err := workflow.Parse(f.Path, f.Data)
 		if err != nil {
 			res.Errors = append(res.Errors, err.Error())
 			continue
 		}
-		res.Findings = append(res.Findings, suppress(found, f.Data)...)
+		workflows = append(workflows, parsed{f, w})
 	}
+
+	all := make([]*workflow.Workflow, len(workflows))
+	for i, p := range workflows {
+		all[i] = p.w
+	}
+	repo := workflow.NewRepo(all)
+	for _, p := range workflows {
+		p.w.Repo = repo
+		found, err := checkWorkflow(p.w)
+		if err != nil {
+			res.Errors = append(res.Errors, err.Error())
+			continue
+		}
+		res.Findings = append(res.Findings, suppress(found, p.file.Data)...)
+	}
+
 	slices.SortStableFunc(res.Findings, func(a, b rules.Finding) int {
 		if c := strings.Compare(a.File, b.File); c != 0 {
 			return c
@@ -121,17 +147,13 @@ func Run(files []File) Result {
 	return res
 }
 
-func checkWorkflow(f File) (out []rules.Finding, err error) {
+func checkWorkflow(w *workflow.Workflow) (out []rules.Finding, err error) {
 	defer func() {
 		// A rule must never take the whole scan down with it.
 		if r := recover(); r != nil {
-			err = errors.New(f.Path + ": internal error while checking: please report it")
+			err = errors.New(w.Path + ": internal error while checking: please report it")
 		}
 	}()
-	w, err := workflow.Parse(f.Path, f.Data)
-	if err != nil {
-		return nil, err
-	}
 	for _, r := range rules.All() {
 		out = append(out, r.Check(w)...)
 	}

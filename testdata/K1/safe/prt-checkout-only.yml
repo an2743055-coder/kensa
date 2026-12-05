@@ -1,4 +1,4 @@
-# Checks out the PR but runs nothing: still exposed to any action that reads the files.
+# Checks out the PR but runs nothing afterwards: the files are only read.
 name: size check
 on: pull_request_target
 permissions:
@@ -9,4 +9,4 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ github.event.pull_request.head.sha }} # want: K1:high
+          ref: ${{ github.event.pull_request.head.sha }}

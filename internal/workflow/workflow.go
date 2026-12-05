@@ -38,6 +38,40 @@ type Workflow struct {
 	Permissions *Permissions // nil when the file has no top-level permissions key
 	Jobs        []*Job
 	Root        *yaml.Node // the document's top mapping, for rules that walk everything
+
+	// RunSources names the workflows that trigger this one through
+	// `on: workflow_run: workflows: [...]`.
+	RunSources []string
+	// Repo holds the other workflows of the same repository, when the scan
+	// has them, so a rule can follow a workflow_run back to its trigger.
+	Repo *Repo
+}
+
+// Repo indexes a repository's workflows by the names other workflows use
+// for them: their `name:` and their path.
+type Repo struct {
+	byName map[string]*Workflow
+}
+
+// NewRepo indexes workflows.
+func NewRepo(ws []*Workflow) *Repo {
+	r := &Repo{byName: map[string]*Workflow{}}
+	for _, w := range ws {
+		r.byName[w.Path] = w
+		if w.Name != "" {
+			r.byName[w.Name] = w
+		}
+	}
+	return r
+}
+
+// Lookup finds a workflow by the name a workflow_run trigger uses.
+func (r *Repo) Lookup(name string) (*Workflow, bool) {
+	if r == nil {
+		return nil, false
+	}
+	w, ok := r.byName[name]
+	return w, ok
 }
 
 // Permissions is a `permissions:` block.
@@ -54,6 +88,7 @@ type Job struct {
 	If          *Value
 	Permissions *Permissions
 	Uses        *Value // a reusable workflow call, `jobs.<id>.uses`
+	Environment string // `environment:`, which can require a reviewer's approval
 	Steps       []*Step
 }
 
@@ -121,6 +156,7 @@ func Parse(path string, src []byte) (*Workflow, error) {
 		case "on", "true": // `on` can come back as "true" from YAML 1.1 style tools
 			w.OnPos = pos(k)
 			w.Events = events(v)
+			w.RunSources = runSources(v)
 		case "permissions":
 			w.Permissions = permissions(k, v)
 		case "jobs":
@@ -133,6 +169,23 @@ func Parse(path string, src []byte) (*Workflow, error) {
 		}
 	}
 	return w, nil
+}
+
+func runSources(on *yaml.Node) []string {
+	if on.Kind != yaml.MappingNode {
+		return nil
+	}
+	for k, v := range pairs(on) {
+		if k.Value != "workflow_run" || v.Kind != yaml.MappingNode {
+			continue
+		}
+		for wk, wv := range pairs(v) {
+			if wk.Value == "workflows" {
+				return events(wv) // a name or a list of names, same shapes as `on`
+			}
+		}
+	}
+	return nil
 }
 
 func events(v *yaml.Node) []string {
@@ -183,6 +236,16 @@ func job(k, v *yaml.Node) *Job {
 			j.Permissions = permissions(jk, jv)
 		case "uses":
 			j.Uses = value(jv)
+		case "environment":
+			if jv.Kind == yaml.MappingNode {
+				for ek, ev := range pairs(jv) {
+					if ek.Value == "name" {
+						j.Environment = scalar(ev)
+					}
+				}
+			} else {
+				j.Environment = scalar(jv)
+			}
 		case "steps":
 			if jv.Kind != yaml.SequenceNode {
 				continue
