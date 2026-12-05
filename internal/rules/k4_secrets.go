@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/an2743055-coder/kensa/internal/workflow"
@@ -57,8 +58,8 @@ var (
 func (r HardcodedSecret) Check(w *workflow.Workflow) []Finding {
 	var out []Finding
 	w.Walk(func(keys []string, v workflow.Value) {
-		if len(keys) > 0 && keys[0] == "on" {
-			return // trigger filters (branches, paths) are never secrets
+		if len(keys) > 0 && keys[0] == "on" && !slices.Contains(keys, "inputs") {
+			return // trigger filters (branches, paths) are never secrets; input defaults can be
 		}
 		for _, p := range secretPatterns {
 			loc := p.re.FindStringIndex(v.Str)
@@ -76,15 +77,17 @@ func (r HardcodedSecret) Check(w *workflow.Workflow) []Finding {
 		}
 
 		// A literal value under a secret-sounding name, such as API_KEY: 8f2kD0...
-		if len(keys) < 2 || !secretKey.MatchString(keys[len(keys)-1]) {
+		if len(keys) < 2 || keys[0] == "on" || !secretKey.MatchString(keys[len(keys)-1]) {
 			return
 		}
 		parent := keys[len(keys)-2]
-		if parent != "env" && parent != "with" {
+		if parent != "env" && parent != "with" && parent != "credentials" {
 			return
 		}
-		if inServiceContainer(keys) || testKey.MatchString(keys[len(keys)-1]) {
-			return // passwords of throwaway CI databases and test servers
+		// A container's env holds passwords of throwaway CI databases and
+		// test servers; its credentials: log in to a real registry.
+		if (parent != "credentials" && inServiceContainer(keys)) || testKey.MatchString(keys[len(keys)-1]) {
+			return
 		}
 		s := strings.TrimSpace(v.Str)
 		if !looksSecret(s) {

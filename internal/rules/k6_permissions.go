@@ -43,7 +43,7 @@ func (r ExcessivePermissions) Check(w *workflow.Workflow) []Finding {
 			}
 			continue
 		}
-		if j.Uses == nil { // a called workflow sets its own permissions
+		if j.Uses == nil || calleeUnrestricted(w, j.Uses.Str) {
 			unset = append(unset, j.ID)
 		}
 	}
@@ -59,4 +59,27 @@ func (r ExcessivePermissions) Check(w *workflow.Workflow) []Finding {
 			"Add `permissions: contents: read` at the top of the workflow and widen it per job where needed."))
 	}
 	return out
+}
+
+// calleeUnrestricted reports whether a job's reusable workflow is in this
+// scan and leaves some job without permissions. A called workflow can only
+// lower the token it gets from its caller, so those jobs run with the
+// caller's: without a permissions: block there, the repository's default.
+// A workflow in another repository, which Kensa cannot see, is assumed to
+// set its own.
+func calleeUnrestricted(w *workflow.Workflow, uses string) bool {
+	path, local := strings.CutPrefix(strings.TrimSpace(uses), "./")
+	if !local {
+		return false
+	}
+	callee, found := w.Repo.Lookup(path)
+	if !found || callee.Permissions != nil {
+		return false
+	}
+	for _, j := range callee.Jobs {
+		if j.Permissions == nil {
+			return true
+		}
+	}
+	return false
 }

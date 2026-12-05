@@ -1,0 +1,16 @@
+name: comment
+on: issue_comment
+permissions:
+  contents: read
+jobs:
+  handle:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          delimiter=$(openssl rand -hex 16)
+          echo "COMMENT<<$delimiter" >> "$GITHUB_ENV"
+          echo "$BODY" >> "$GITHUB_ENV"
+          echo "$delimiter" >> "$GITHUB_ENV"
+      - run: ./scripts/handle-comment.sh

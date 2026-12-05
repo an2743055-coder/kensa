@@ -29,11 +29,6 @@ import (
 )
 
 var knownMisses = map[string]string{
-	"K1/prt-git-fetch-sha":           "only fetches of pull/N are recognised, not of the PR's head SHA",
-	"K3/env-var-to-github-env":       "a value read through env: counts as safe, even when the script writes it to GITHUB_ENV",
-	"K4/container-registry-password": "values under container: are skipped, its registry credentials: included",
-	"K4/dispatch-input-default":      "everything under on: is skipped, trigger input defaults included",
-	"K6/reusable-caller-unset":       "a job that calls a reusable workflow is assumed to get its permissions there",
 	"K1/reusable-checkout-input":    "the PR's SHA reaches the checkout through a reusable workflow's input, which Kensa does not follow",
 	"K1/workflow-run-artifact-exec": "no checkout: the fork's files arrive as a build artifact, which Kensa does not track",
 	"K2/terraform":                  "Terraform files are not read",

@@ -38,9 +38,10 @@ jobs:
 ```
 
 Kensa flags `actions/checkout` with a PR head `ref` or `repository`,
-`refs/pull/...` refs, `gh pr checkout`, and `git fetch ... pull/...` when the
-same script then checks out, merges or resets to it. A fetch that only reads
-PR commits as data (`git show`, `git diff`) is not flagged.
+`refs/pull/...` refs, `gh pr checkout`, and `git fetch` of `pull/...` or of
+the PR's head (`git fetch origin ${{ github.event.pull_request.head.sha }}`)
+when the same script then checks out, merges or resets to it. A fetch that
+only reads PR commits as data (`git show`, `git diff`) is not flagged.
 
 A `workflow_run` workflow is dangerous only when a workflow that fires it runs
 for pull requests (then `head_sha` is the fork's commit). Kensa looks up the
@@ -110,6 +111,15 @@ It only reports a value the workflow's triggers can carry: an issue title in
 a workflow that runs only on `push` is always empty. A value used twice on
 one line is reported once.
 
+Passing the value through `env:` is safe for the script itself, but not when
+the script writes it to `GITHUB_ENV` (`echo "BODY=$BODY" >> "$GITHUB_ENV"`).
+That file takes one `NAME=value` per line, so a body or commit message with a
+line break can set any variable for the later steps (`BASH_ENV`,
+`NODE_OPTIONS`), which then run the outsider's code. Kensa reports this for
+values that can hold line breaks (bodies and commit messages) read through
+the step's own `env:`, unless the script uses a random heredoc delimiter
+(`NAME<<$DELIMITER`).
+
 | Severity | Trigger |
 |---|---|
 | high | runs with secrets and a write token: `issues`, `issue_comment`, `pull_request_target`, `workflow_run`, `discussion*`, `gollum`, or a reusable workflow (`workflow_call`) whose caller is unknown |
@@ -133,10 +143,12 @@ as data:
 | high | a known credential format: AWS access key IDs, GitHub tokens, Slack tokens and webhooks, Stripe live keys, Google API keys, npm tokens, private keys |
 | medium | a literal value under a secret-like name in `env:` or `with:` (`API_KEY`, `password`, `token`), when it is one word of 12+ characters mixing letters and digits, with no placeholder words |
 
-Values under `services:` and `container:`, and names marking test values
+The `env:` of `services:` and `container:`, and names marking test values
 (`E2E_ADMIN_PASSWORD`, `TEST_TOKEN`, `CI_...`, `MOCK_...`), are skipped: those
 are credentials for throwaway databases and test servers that live only during
-the job. Reports show only the first four characters.
+the job. A container's `credentials:` (a registry login) is checked. Under
+`on:`, only the defaults of trigger inputs are checked, for known formats.
+Reports show only the first four characters.
 
 **Fix:** revoke the credential (it stays in git history), store the new one
 as an encrypted secret, and read it with `${{ secrets.NAME }}`.
@@ -171,7 +183,7 @@ compromised (K3, K5), the token's permissions are what the attacker gets.
 | Severity | What |
 |---|---|
 | medium | `permissions: write-all` on the workflow or a job |
-| low | no `permissions:` at the top and some jobs without their own (reported once per file; it depends on a repository setting Kensa cannot see). Not reported for reusable workflows (`on: workflow_call` only), which get their caller's permissions |
+| low | no `permissions:` at the top and some jobs without their own (reported once per file; it depends on a repository setting Kensa cannot see). Not reported for reusable workflows (`on: workflow_call` only), which get their caller's permissions. A job that calls a reusable workflow of the same repository counts when that workflow sets no permissions either, since a called workflow can only lower the token it is given |
 
 **Fix:**
 
