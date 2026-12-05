@@ -131,8 +131,20 @@ above, ideally with a reason:
   code scanning requires.
 - **Self-scan**: CI runs this repository's own action on its own workflows,
   with `fail-on: low`.
+- **Real-world review**: see below.
 
-<!-- RESULTS -->
+## Tested on 150 popular repositories
+
+Kensa scanned the workflows of GitHub's 150 most-starred repositories (2,304
+workflow files, all parsed), and its findings were checked by hand.
+
+- **Precision rose from 60% to 96%** (28/47 to 47/49 correct findings) after
+  fixing the five kinds of false positive the review found, including
+  cross-file analysis of `workflow_run` triggers.
+- **59% of the repositories** use at least one action by tag instead of a
+  commit SHA; **53%** have workflows with no `permissions:` block.
+
+Totals only, no repository named: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Limits
 
