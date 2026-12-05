@@ -189,8 +189,8 @@ above, ideally with a reason:
   GitHub Security Lab, CodeQL, Datadog Security Labs and GitHub's
   documentation. v0.1.1 found 69 (80%); five of its misses are fixed in
   v0.1.2. The 12 left are listed with reasons: mostly values passed between
-  files (reusable workflow inputs, composite actions, artifacts) and
-  passwords with no known format.
+  files or steps (reusable workflow inputs, composite actions, artifacts,
+  step outputs) and passwords with no known format.
 - **Precision: 47 of 49 findings correct (96%)**, up from 60% (28 of 47)
   after fixing the five kinds of false positive a hand review found. Kensa
   scanned the workflows of GitHub's 150 most-starred repositories (2,304
@@ -213,8 +213,9 @@ Details, cautions and totals (no repository named): [docs/RESULTS.md](docs/RESUL
   it says `info` instead of guessing.
 - Composite actions (`action.yml`) are not scanned yet.
 - Credentials are found by known format (AWS, GitHub, Slack, Stripe, Google,
-  npm, private keys) or by a secret-like name in `env:` or `with:`; others,
-  such as a password on a command line, are missed.
+  npm, private keys) or by a secret-like name in `env:`, `with:` or a
+  registry's `credentials:`; others, such as a password on a command line,
+  are missed.
 
 ## License
 
