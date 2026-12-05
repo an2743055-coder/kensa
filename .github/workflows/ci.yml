@@ -41,3 +41,21 @@ jobs:
       - uses: ./
         with:
           fail-on: low
+
+  # Installs the action the two ways users get it, on a runner without
+  # setup-go: built from source (what pinning a commit SHA does) and as a
+  # release binary (what a release tag or `version:` does).
+  install:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        version: ["", v0.1.1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./
+        with:
+          version: ${{ matrix.version }}
+          fail-on: low
+          upload-sarif: "false"

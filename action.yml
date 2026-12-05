@@ -22,7 +22,7 @@ inputs:
     description: Where to write the SARIF report.
     default: kensa.sarif
   version:
-    description: Kensa release to download, such as v0.1.0. Empty means the version of this action; it is built from source when no release matches.
+    description: Kensa release to download, such as v0.1.1. Empty means the version of this action; it is built from source when no release matches.
     default: ""
 
 outputs:

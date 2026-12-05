@@ -11,6 +11,24 @@ It is a single Go binary and a GitHub Action. It runs in CI and reports
 findings in the repository's **Security** tab and as annotations on pull
 requests. No server, no account, no data leaves the runner.
 
+## Quick start
+
+Add a job like this to a workflow that runs on `push` and `pull_request`:
+
+```yaml
+    permissions:
+      contents: read
+      security-events: write # findings go to Security > Code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: an2743055-coder/kensa@ad17004d7deafd928b65d6be83943beb3492a93b # v0.1.1
+```
+
+The job fails on findings of severity `high` or worse. Pin Kensa by commit
+SHA, as above: used by tag (`@v0.1.1`), it would report itself (K5).
+
+## What it finds
+
 ```text
 $ kensa scan .
 .github/workflows/preview.yml:12:16: CRITICAL K1 dangerous-checkout pull_request_target workflow: step "actions/checkout" checks out github.event.pull_request.head.sha (with.ref), and later steps run code from it
@@ -20,8 +38,6 @@ $ kensa scan .
 
 kensa: 2 file(s) scanned, 1 critical, 1 high
 ```
-
-## Checks
 
 | ID | Check | Why it matters |
 |---|---|---|
@@ -55,7 +71,7 @@ jobs:
       security-events: write # to upload results to code scanning
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: an2743055-coder/kensa@v0.1.0
+      - uses: an2743055-coder/kensa@ad17004d7deafd928b65d6be83943beb3492a93b # v0.1.1
         with:
           fail-on: high # critical, high, medium, low, info or none
 ```
@@ -65,6 +81,11 @@ of pull requests. The step summary shows them as text. Code scanning is free
 for public repositories; for private ones, set `upload-sarif: "false"` and
 read the step summary.
 
+Pinned by commit SHA, the action builds Kensa from that commit's source with
+the runner's Go (preinstalled on GitHub-hosted runners; about 10 seconds), so
+the code that runs is the code you pinned. Used by a release tag, or with
+`version: v0.1.1`, it downloads that release's binary instead.
+
 | Input | Default | Meaning |
 |---|---|---|
 | `path` | `.` | What to scan |
@@ -72,12 +93,37 @@ read the step summary.
 | `min-severity` | `info` | Leave out findings below this |
 | `upload-sarif` | `true` | Send results to code scanning |
 | `sarif-file` | `kensa.sarif` | Where the SARIF report is written |
+| `version` | | A release to download (`v0.1.1`) instead of building the pinned commit |
+
+To upload the SARIF report yourself, for example with other results:
+
+```yaml
+      - uses: an2743055-coder/kensa@ad17004d7deafd928b65d6be83943beb3492a93b # v0.1.1
+        with:
+          upload-sarif: "false"
+          fail-on: none
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: kensa.sarif
+          category: kensa
+```
 
 ## Use it on your machine
 
-```sh
-go install github.com/an2743055-coder/kensa/cmd/kensa@latest
+Each [release](https://github.com/an2743055-coder/kensa/releases) has
+binaries for Linux, macOS and Windows (amd64 and arm64) and their SHA-256
+checksums:
 
+```sh
+gh release download v0.1.1 --repo an2743055-coder/kensa -p kensa_linux_amd64 -p checksums.txt
+sha256sum --check --ignore-missing checksums.txt
+install kensa_linux_amd64 ~/.local/bin/kensa
+```
+
+Or build it with Go 1.24 or later:
+`go install github.com/an2743055-coder/kensa/cmd/kensa@latest`.
+
+```sh
 kensa scan                          # the current repository
 kensa scan -format json path/to/repo
 kensa scan -format sarif -o kensa.sarif
@@ -86,8 +132,7 @@ kensa rules                         # list the checks
 ```
 
 Exit codes: `0` nothing at or above `-fail-on`, `1` findings at or above it,
-`2` the scan failed. Binaries for Linux, macOS and Windows are attached to
-each [release](https://github.com/an2743055-coder/kensa/releases).
+`2` the scan failed.
 
 To accept a finding, add `kensa:ignore` with its ID on that line or the line
 above, ideally with a reason:
@@ -129,22 +174,31 @@ above, ideally with a reason:
   they must never panic.
 - **CLI tests**: exit codes, flags, suppression comments, and the SARIF fields
   code scanning requires.
+- **Recall set**: [testdata/recall/](testdata/recall) has 86 minimal
+  vulnerable repositories written from public write-ups, scanned as
+  `kensa scan` would scan them. CI fails if one Kensa finds goes missing, or
+  if the results below change without [docs/RESULTS.md](docs/RESULTS.md).
 - **Self-scan**: CI runs this repository's own action on its own workflows,
-  with `fail-on: low`.
+  with `fail-on: low`, and installs it both ways (built from source, and the
+  release binary).
 - **Real-world review**: see below.
 
-## Tested on 150 popular repositories
+## Measured results
 
-Kensa scanned the workflows of GitHub's 150 most-starred repositories (2,304
-workflow files, all parsed), and its findings were checked by hand.
+- **Recall: 74 of 86 known problems found (86%).** The 86 cases come from
+  GitHub Security Lab, CodeQL, Datadog Security Labs and GitHub's
+  documentation. v0.1.1 found 69 (80%); five of its misses are fixed in
+  v0.1.2. The 12 left are listed with reasons: mostly values passed between
+  files (reusable workflow inputs, composite actions, artifacts) and
+  passwords with no known format.
+- **Precision: 47 of 49 findings correct (96%)**, up from 60% (28 of 47)
+  after fixing the five kinds of false positive a hand review found. Kensa
+  scanned the workflows of GitHub's 150 most-starred repositories (2,304
+  files, all parsed).
+- **59% of those repositories** use at least one action by tag instead of a
+  commit SHA; **54%** have workflows whose jobs get the default token.
 
-- **Precision rose from 60% to 96%** (28/47 to 47/49 correct findings) after
-  fixing the five kinds of false positive the review found, including
-  cross-file analysis of `workflow_run` triggers.
-- **59% of the repositories** use at least one action by tag instead of a
-  commit SHA; **53%** have workflows with no `permissions:` block.
-
-Totals only, no repository named: [docs/RESULTS.md](docs/RESULTS.md).
+Details, cautions and totals (no repository named): [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Limits
 
@@ -153,10 +207,14 @@ Totals only, no repository named: [docs/RESULTS.md](docs/RESULTS.md).
 - It reads files, not the repository's settings: it cannot see the default
   token permissions or branch protection, which is why K6 without a
   `permissions:` block is only `low`.
-- Static analysis cannot follow values through every step output or matrix.
-  Where Kensa cannot tell (a checkout `ref` from a step output), it says
-  `info` instead of guessing.
+- Static analysis cannot follow values through every step output or matrix,
+  from a caller into a reusable workflow's inputs, or through build
+  artifacts. Where Kensa cannot tell (a checkout `ref` from a step output),
+  it says `info` instead of guessing.
 - Composite actions (`action.yml`) are not scanned yet.
+- Credentials are found by known format (AWS, GitHub, Slack, Stripe, Google,
+  npm, private keys) or by a secret-like name in `env:` or `with:`; others,
+  such as a password on a command line, are missed.
 
 ## License
 
