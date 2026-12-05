@@ -3,6 +3,7 @@ package rules
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/an2743055-coder/kensa/internal/workflow"
 )
@@ -125,11 +126,47 @@ func TestParseSeverity(t *testing.T) {
 	}
 }
 
+// YAML aliases can form cycles and "billion laughs" trees. A crafted
+// workflow must not hang or crash the scan: a stack overflow cannot be
+// recovered, so it would kill the CI step. Found by FuzzRules.
+func TestAliasCyclesAndBombs(t *testing.T) {
+	bomb := "a: &a [x,x,x,x,x,x,x,x,x,x]\n"
+	for i, prev := range []string{"a", "b", "c", "d", "e", "f"} {
+		name := string(rune('b' + i))
+		bomb += name + ": &" + name + " [" + strings.TrimSuffix(strings.Repeat("*"+prev+",", 10), ",") + "]\n"
+	}
+	for _, src := range []string{
+		"a: &x [*x]\n",
+		"x: &a {<<: *a}\n",
+		"on: push\njobs: &j {a: *j, b: {<<: *j}}\n",
+		"Statement: &s [{Effect: Allow, Principal: *s, Action: '*'}]\n",
+		bomb,
+	} {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			if w, err := workflow.Parse("f.yml", []byte(src)); err == nil {
+				for _, r := range All() {
+					_ = r.Check(w)
+				}
+			}
+			_, _ = CheckTrustPolicy("f.json", []byte(src))
+		}()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no result after 5s for %q", src)
+		}
+	}
+}
+
 // FuzzRules feeds arbitrary YAML to every rule: none may panic.
 func FuzzRules(f *testing.F) {
 	f.Add("on: push\njobs:\n  a:\n    steps:\n      - run: echo ${{ github.head_ref }}\n")
 	f.Add("on: [pull_request_target]\njobs: {a: {steps: [{uses: actions/checkout@v4, with: {ref: '${{ github.event.pull_request.head.sha }}'}}, {run: x}]}}\n")
 	f.Add("x: &a {b: *a}\n")
+	f.Add("x: &a {<<: *a}\n")
+	f.Add("a: &x [*x]\n")
 	f.Add("on:\n  issues:\njobs:\n  a:\n    <<: {permissions: write-all}\n    steps: [1, [2], {uses: 3}]\n")
 	f.Add("Statement: [{Effect: Allow, Action: '*', Principal: token.actions.githubusercontent.com}]\n")
 	f.Fuzz(func(t *testing.T, src string) {

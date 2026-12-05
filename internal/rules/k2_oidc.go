@@ -45,11 +45,13 @@ func CheckTrustPolicy(path string, src []byte) ([]Finding, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	var out []Finding
+	budget := 200_000 // aliases can make a small file a huge tree
 	var visit func(n *yaml.Node, depth int)
 	visit = func(n *yaml.Node, depth int) {
-		if n == nil || depth > 64 {
+		if n == nil || depth > 64 || budget <= 0 {
 			return
 		}
+		budget--
 		n = derefNode(n)
 		if n.Kind == yaml.MappingNode {
 			for i := 0; i+1 < len(n.Content); i += 2 {
@@ -193,17 +195,24 @@ func items(n *yaml.Node) []*yaml.Node {
 	return []*yaml.Node{n}
 }
 
-// anyScalar reports whether any scalar in the subtree satisfies ok.
+// anyScalar reports whether any scalar in the subtree satisfies ok. It
+// looks at most 1,000 nodes deep and wide, so alias cycles end.
 func anyScalar(n *yaml.Node, ok func(string) bool) bool {
-	if n == nil {
+	budget := 1000
+	return anyScalarIn(n, ok, 0, &budget)
+}
+
+func anyScalarIn(n *yaml.Node, ok func(string) bool, depth int, budget *int) bool {
+	if n == nil || depth > 32 || *budget <= 0 {
 		return false
 	}
+	*budget--
 	n = derefNode(n)
 	if n.Kind == yaml.ScalarNode {
 		return ok(n.Value)
 	}
 	for _, c := range n.Content {
-		if anyScalar(c, ok) {
+		if anyScalarIn(c, ok, depth+1, budget) {
 			return true
 		}
 	}

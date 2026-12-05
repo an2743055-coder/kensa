@@ -296,24 +296,39 @@ func mapValues(n *yaml.Node, into map[string]Value) {
 }
 
 // pairs iterates over a mapping's keys and values, following aliases and
-// merging `<<` keys the simple way (the merged map's pairs come first).
+// merge keys (`<<: *defaults`; the merged pairs come first). A merge key that
+// leads back to a mapping already being read is skipped: YAML allows such
+// cycles, and following them would never end.
 func pairs(m *yaml.Node) func(yield func(k, v *yaml.Node) bool) {
 	return func(yield func(k, v *yaml.Node) bool) {
-		for i := 0; i+1 < len(m.Content); i += 2 {
-			k, v := deref(m.Content[i]), deref(m.Content[i+1])
-			if k.Value == "<<" && v.Kind == yaml.MappingNode {
-				for mk, mv := range pairs(v) {
-					if !yield(mk, mv) {
-						return
-					}
+		pairsOf(m, map[*yaml.Node]bool{}, yield)
+	}
+}
+
+func pairsOf(m *yaml.Node, seen map[*yaml.Node]bool, yield func(k, v *yaml.Node) bool) bool {
+	if seen[m] {
+		return true
+	}
+	seen[m] = true
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		k, v := deref(m.Content[i]), deref(m.Content[i+1])
+		if k.Value == "<<" {
+			merged := []*yaml.Node{v}
+			if v.Kind == yaml.SequenceNode { // <<: [*a, *b]
+				merged = v.Content
+			}
+			for _, mm := range merged {
+				if mm = deref(mm); mm.Kind == yaml.MappingNode && !pairsOf(mm, seen, yield) {
+					return false
 				}
-				continue
 			}
-			if !yield(k, v) {
-				return
-			}
+			continue
+		}
+		if !yield(k, v) {
+			return false
 		}
 	}
+	return true
 }
 
 // deref follows YAML aliases (*name) to the node they point at.
@@ -395,27 +410,36 @@ func SourceLine(src []byte, n int) string {
 // Walk calls fn for every scalar value in the document with the chain of
 // mapping keys that leads to it (for `jobs.build.env.TOKEN: x`, the keys are
 // jobs, build, env, TOKEN). Keys themselves are not visited.
+//
+// Aliases are followed, so a small file can describe a huge tree
+// ("billion laughs"); the walk stops after maxWalk nodes.
 func (w *Workflow) Walk(fn func(keys []string, v Value)) {
 	if w.Root != nil {
-		walk(w.Root, nil, fn, 0)
+		budget := maxWalk
+		walk(w.Root, nil, fn, 0, &budget)
 	}
 }
 
-func walk(n *yaml.Node, keys []string, fn func([]string, Value), depth int) {
-	if depth > 64 {
+// maxWalk bounds the nodes one Walk visits. Real workflows have a few
+// thousand at most.
+const maxWalk = 200_000
+
+func walk(n *yaml.Node, keys []string, fn func([]string, Value), depth int, budget *int) {
+	if depth > 64 || *budget <= 0 {
 		return
 	}
+	*budget--
 	n = deref(n)
 	switch n.Kind {
 	case yaml.ScalarNode:
 		fn(keys, Value{Str: n.Value, Pos: pos(n), node: n})
 	case yaml.SequenceNode:
 		for _, c := range n.Content {
-			walk(c, keys, fn, depth+1)
+			walk(c, keys, fn, depth+1, budget)
 		}
 	case yaml.MappingNode:
 		for k, v := range pairs(n) {
-			walk(v, append(keys[:len(keys):len(keys)], k.Value), fn, depth+1)
+			walk(v, append(keys[:len(keys):len(keys)], k.Value), fn, depth+1, budget)
 		}
 	}
 }
