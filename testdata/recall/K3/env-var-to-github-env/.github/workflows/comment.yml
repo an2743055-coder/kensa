@@ -1,0 +1,17 @@
+# The comment is passed through env (safe for this script), but written to
+# GITHUB_ENV: a multi-line comment can set any variable (BASH_ENV,
+# NODE_OPTIONS) for the following steps, which then run attacker code.
+# Source: CodeQL query help, "Environment variable built from user-controlled
+# sources" (actions/envvar-injection).
+name: comment
+on: issue_comment
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          BODY: ${{ github.event.comment.body }}
+        run: echo "COMMENT=$BODY" >> "$GITHUB_ENV"
+      - run: ./scripts/handle-comment.sh

@@ -1,0 +1,18 @@
+# A token as the default value of a manual trigger's input.
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: dispatch-input-default
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_token:
+        description: Token for the deploy API
+        default: FAKE_SECRET(github-pat)
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./deploy.sh
+        env:
+          DEPLOY_TOKEN: ${{ inputs.deploy_token }}

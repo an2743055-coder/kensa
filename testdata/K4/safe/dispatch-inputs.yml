@@ -1,0 +1,23 @@
+name: deploy
+on:
+  workflow_dispatch:
+    inputs:
+      api_token:
+        description: Token for the deploy API (leave empty to use the repository secret)
+        default: ""
+      environment:
+        default: staging3
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    container:
+      image: registry.acme-corp.io/deploy:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - run: ./deploy.sh
+        env:
+          API_TOKEN: ${{ inputs.api_token || secrets.DEPLOY_TOKEN }}

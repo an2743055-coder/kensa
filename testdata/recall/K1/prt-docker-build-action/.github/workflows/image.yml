@@ -1,0 +1,18 @@
+# Only a published action runs after the checkout, but it builds the fork's
+# Dockerfile, whose RUN lines are the fork's code.
+# Source: GitHub Security Lab, "Preventing pwn requests" (2021).
+name: image
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: example-org/docker-build@0123456789abcdef0123456789abcdef01234567 # v5
+        with:
+          context: .
+          push: false

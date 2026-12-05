@@ -1,0 +1,13 @@
+# write-all for one job.
+# Source: GitHub Docs, "Use GITHUB_TOKEN for authentication in workflows".
+name: job-write-all
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions: write-all
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make

@@ -1,0 +1,13 @@
+# An OpenAI API key in env (a format Kensa has no pattern for).
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: openai-key-env
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    env:
+      OPENAI_API_KEY: FAKE_SECRET(openai-key)
+    steps:
+      - run: python scripts/summarize.py

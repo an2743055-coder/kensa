@@ -1,0 +1,13 @@
+# An API token passed to an action.
+# Source: CWE-798, Use of Hard-coded Credentials.
+name: generic-token-with
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/status-page@0123456789abcdef0123456789abcdef01234567 # v2
+        with:
+          api_token: 3f9a2c7e1b8d4f6a0c5e

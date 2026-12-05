@@ -1,0 +1,15 @@
+# After checking out the fork, a local action runs: its action.yml comes from
+# the fork too.
+# Source: GitHub Security Lab, "Preventing pwn requests" (2021).
+name: lint
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/lint

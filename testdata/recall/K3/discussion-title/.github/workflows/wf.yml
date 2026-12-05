@@ -1,0 +1,11 @@
+# A discussion title in a shell script.
+# Source: GitHub Security Lab, "Untrusted input" (2021).
+name: discussion-title
+on: discussion
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.discussion.title }}"

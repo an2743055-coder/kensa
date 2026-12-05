@@ -1,0 +1,18 @@
+# No checkout action: the script fetches the fork's commit by SHA and checks
+# it out, then builds it.
+# Source: GitHub Security Lab, "Preventing pwn requests" (2021).
+name: docs
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          git fetch origin ${{ github.event.pull_request.head.sha }}
+          git checkout FETCH_HEAD
+          make docs
+        env:
+          DOCS_TOKEN: ${{ secrets.DOCS_TOKEN }}

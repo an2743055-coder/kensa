@@ -1,0 +1,13 @@
+# A classic GitHub token passed to an action.
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: github-pat-with
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/release-notes@0123456789abcdef0123456789abcdef01234567 # v3
+        with:
+          token: FAKE_SECRET(github-pat)

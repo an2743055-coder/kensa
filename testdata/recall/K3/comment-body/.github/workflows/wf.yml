@@ -1,0 +1,13 @@
+# A comment body in a shell script.
+# Source: GitHub Docs, "Secure use reference" (untrusted input list).
+name: comment-body
+on: 
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.comment.body }}" | grep -q "/deploy"

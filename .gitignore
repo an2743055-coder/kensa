@@ -4,3 +4,6 @@
 *.out
 *.sarif
 /dist/
+
+# The recall set has a CDK synth output directory on purpose.
+!/testdata/recall/K2/cdk-synth/cdk.out/

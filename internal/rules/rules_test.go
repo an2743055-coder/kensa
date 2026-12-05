@@ -51,6 +51,18 @@ func TestHardcodedSecretFormats(t *testing.T) {
 	}
 }
 
+// A token can be written as the default of a manual trigger's input. Other
+// values under on: (branch and path filters) are not checked.
+func TestHardcodedSecretInInputDefault(t *testing.T) {
+	token := "ghp" + "_" + strings.Repeat("aB3dE5", 6)
+	src := "on:\n  workflow_dispatch:\n    inputs:\n      deploy_token:\n        default: " + token +
+		"\npermissions: {}\njobs:\n  a:\n    runs-on: x\n    steps: []\n"
+	got := HardcodedSecret{}.Check(parse(t, src))
+	if len(got) != 1 || got[0].Line != 5 || got[0].Severity != High {
+		t.Fatalf("got %+v, want one high finding on line 5", got)
+	}
+}
+
 func TestPlaceholderCredentialIgnored(t *testing.T) {
 	// AWS's documented example key.
 	src := "on: push\npermissions: {}\njobs:\n  a:\n    runs-on: x\n    env:\n      AWS_ACCESS_KEY_ID: AKIAIOSFODNN7" + "EXAMPLE\n    steps: []\n"

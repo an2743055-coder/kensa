@@ -1,0 +1,11 @@
+# A registry password on a docker login command line.
+# Source: CWE-798, Use of Hard-coded Credentials.
+name: docker-login-run
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: docker login -u deploy -p Hq8nW2rT5yLm4K registry.acme-corp.io

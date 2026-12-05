@@ -1,0 +1,11 @@
+# The fork's default branch name in a privileged workflow.
+# Source: GitHub Docs, "Secure use reference" (untrusted input list).
+name: pr-head-repo-default-branch
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.pull_request.head.repo.default_branch }}"

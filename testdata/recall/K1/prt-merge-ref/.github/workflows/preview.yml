@@ -1,0 +1,16 @@
+# The merge ref (refs/pull/N/merge) also contains the fork's changes.
+# Source: GitHub Security Lab, "Preventing pwn requests" (2021).
+name: preview
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
+      - run: ./scripts/build-preview.sh
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}

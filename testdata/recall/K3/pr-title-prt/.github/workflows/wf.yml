@@ -1,0 +1,12 @@
+# A PR title in a privileged pull_request_target workflow.
+# Source: GitHub Security Lab, "Untrusted input" (2021).
+name: pr-title-prt
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if [[ "${{ github.event.pull_request.title }}" =~ ^(feat|fix) ]]; then echo ok; fi
