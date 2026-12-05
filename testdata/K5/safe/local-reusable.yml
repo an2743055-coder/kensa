@@ -1,0 +1,7 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml

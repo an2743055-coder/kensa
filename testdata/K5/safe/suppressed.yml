@@ -1,0 +1,11 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Reviewed: GitHub's own action, upgraded by Dependabot. kensa:ignore K5
+      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5 # kensa:ignore K5

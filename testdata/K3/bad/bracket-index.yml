@@ -1,0 +1,9 @@
+name: commit authors
+on: push
+permissions:
+  contents: read
+jobs:
+  authors:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ${{ github.event['commits'][0]['author']['name'] }} # want: K3:medium

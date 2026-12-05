@@ -1,0 +1,10 @@
+name: nightly
+on: # want: K6:low
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make nightly

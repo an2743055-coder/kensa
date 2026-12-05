@@ -1,0 +1,13 @@
+name: ci
+on: [push, pull_request] # want: K6:low
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: make lint
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make test

@@ -1,0 +1,14 @@
+# Passing the title to an action's input is not a script: the action reads it as data.
+name: notify
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: some-org/notify-action@2f7c5bfce28377bc069a65ba478de0a74aa0ca32 # v1.0.0
+        with:
+          message: ${{ github.event.issue.title }}

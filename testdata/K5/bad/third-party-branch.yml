@@ -1,0 +1,10 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy
+        uses: some-org/deploy-action@main # want: K5:high

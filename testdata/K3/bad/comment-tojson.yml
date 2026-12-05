@@ -1,0 +1,10 @@
+name: comment dump
+on: issue_comment
+permissions:
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump
+        run: echo '${{ toJSON(github.event.comment) }}' > comment.json # want: K3:high

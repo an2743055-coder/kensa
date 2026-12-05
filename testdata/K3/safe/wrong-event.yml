@@ -1,0 +1,10 @@
+# Only push triggers this, and a push event has no issue: the value is always empty.
+name: odd but harmless
+on: push
+permissions:
+  contents: read
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.issue.title }}"

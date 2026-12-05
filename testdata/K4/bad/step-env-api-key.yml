@@ -1,0 +1,11 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'curl -H "X-Api-Key: $MAPS_API_KEY" https://api.example.org/v1/ping'
+        env:
+          MAPS_API_KEY: 3c59dc048e8850243be8079a5c74d079 # want: K4:medium

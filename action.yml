@@ -1,0 +1,105 @@
+name: Kensa workflow scanner
+description: Find security problems in GitHub Actions workflows and AWS OIDC trust policies, and report them in code scanning.
+author: an2743055-coder
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  path:
+    description: Directory (or file) to scan.
+    default: "."
+  fail-on:
+    description: Fail the step if a finding is at least this severe (critical, high, medium, low, info or none).
+    default: high
+  min-severity:
+    description: Leave out findings below this severity.
+    default: info
+  upload-sarif:
+    description: Upload the results to GitHub code scanning (needs `security-events write` permission).
+    default: "true"
+  sarif-file:
+    description: Where to write the SARIF report.
+    default: kensa.sarif
+  version:
+    description: Kensa release to download, such as v0.1.0. Empty means the version of this action; it is built from source when no release matches.
+    default: ""
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report.
+    value: ${{ steps.scan.outputs.sarif-file }}
+  exit-code:
+    description: 0 no findings at or above fail-on, 1 findings at or above it, 2 the scan failed.
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Get kensa
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
+        WANT_VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        ref="${WANT_VERSION:-$ACTION_REF}"
+        os=$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')
+        [ "$os" = macos ] && os=darwin
+        arch=$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')
+        [ "$arch" = x64 ] && arch=amd64
+        ext=""
+        [ "$os" = windows ] && ext=".exe"
+        bin="$RUNNER_TEMP/kensa$ext"
+        if [[ "$ref" == v* ]] && gh release download "$ref" --repo an2743055-coder/kensa \
+             --pattern "kensa_${os}_${arch}${ext}" --output "$bin" --clobber 2>/dev/null; then
+          echo "Downloaded kensa $ref"
+        else
+          echo "No kensa release for '${ref:-this commit}', building from source"
+          (cd "$ACTION_PATH" && go build -trimpath \
+            -ldflags "-X github.com/an2743055-coder/kensa/internal/report.Version=${ref:-v0.0.0-dev}" \
+            -o "$bin" ./cmd/kensa)
+        fi
+        chmod +x "$bin"
+        echo "KENSA_BIN=$bin" >> "$GITHUB_ENV"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        MIN_SEVERITY: ${{ inputs.min-severity }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        set +e
+        "$KENSA_BIN" scan -no-color -fail-on none -min-severity "$MIN_SEVERITY" "$SCAN_PATH" | tee "$RUNNER_TEMP/kensa.txt"
+        "$KENSA_BIN" scan -format sarif -o "$SARIF_FILE" -fail-on "$FAIL_ON" -min-severity "$MIN_SEVERITY" "$SCAN_PATH"
+        code=$?
+        {
+          echo "### Kensa"
+          echo '```'
+          cat "$RUNNER_TEMP/kensa.txt"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        echo "sarif-file=$SARIF_FILE" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -eq 2 ]; then exit 2; fi
+
+    - name: Upload to code scanning
+      if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif-file }}
+        category: kensa
+
+    - name: Fail on findings
+      if: steps.scan.outputs.exit-code == '1'
+      shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        echo "::error::Kensa found problems at or above severity '$FAIL_ON'. See the Security tab or the step summary."
+        exit 1

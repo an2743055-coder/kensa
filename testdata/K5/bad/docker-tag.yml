@@ -1,0 +1,11 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://alpine:3.20 # want: K5:medium
+        with:
+          args: echo hello

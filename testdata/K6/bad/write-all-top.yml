@@ -1,0 +1,8 @@
+name: ci
+on: push
+permissions: write-all # want: K6:medium
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make

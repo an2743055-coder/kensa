@@ -1,0 +1,12 @@
+# A reusable workflow: its callers decide the event, so every untrusted value counts.
+name: reusable title check
+on: workflow_call
+permissions:
+  contents: read
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          title="${{ github.event.pull_request.title }}" # want: K3:high
+          [[ "$title" =~ ^(feat|fix|docs): ]]

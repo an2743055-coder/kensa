@@ -1,0 +1,11 @@
+name: label issue
+on: issues
+permissions:
+  issues: write
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh issue edit ${{ github.event.issue.number }} --add-label triage
+        env:
+          GH_TOKEN: ${{ github.token }}

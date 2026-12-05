@@ -1,0 +1,7 @@
+name: ci
+on: push # want: K6:low
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make

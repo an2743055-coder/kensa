@@ -1,0 +1,10 @@
+name: wip
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  wip:
+    if: contains(github.event.pull_request.title, 'WIP')
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "work in progress"

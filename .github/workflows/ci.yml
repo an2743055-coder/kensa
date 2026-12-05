@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Format
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - name: Tests (corpus, rules, CLI, SARIF)
+        run: go test -race ./...
+      - name: Fuzz each target briefly
+        run: |
+          go test ./internal/expr -run '^$' -fuzz '^FuzzFind$' -fuzztime 30s
+          go test ./internal/expr -run '^$' -fuzz '^FuzzRefs$' -fuzztime 30s
+          go test ./internal/rules -run '^$' -fuzz '^FuzzRules$' -fuzztime 60s
+
+  # Kensa scans its own workflows with its own action, built from this commit.
+  self-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: ./
+        with:
+          fail-on: low

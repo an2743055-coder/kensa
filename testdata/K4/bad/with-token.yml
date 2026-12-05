@@ -1,0 +1,11 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: some-org/publish@2f7c5bfce28377bc069a65ba478de0a74aa0ca32 # v2.1.0
+        with:
+          token: f3a9c2e81b7d4e6a90c5 # want: K4:medium

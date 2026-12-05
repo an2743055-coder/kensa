@@ -1,0 +1,7 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: other-org/shared/.github/workflows/build.yml@v1 # want: K5:high

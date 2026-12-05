@@ -1,0 +1,15 @@
+# The ref comes from a step output: Kensa cannot tell what it is, so it asks for a look.
+name: docs
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - id: pick
+        run: echo "sha=abc" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ steps.pick.outputs.sha }} # want: K1:info
+      - run: make docs

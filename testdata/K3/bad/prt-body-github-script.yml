@@ -1,0 +1,14 @@
+name: pr check
+on: pull_request_target
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const body = `${{ github.event.pull_request.body }}`; // want: K3:high
+            if (!body.includes('Fixes #')) core.setFailed('Link an issue');

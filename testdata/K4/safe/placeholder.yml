@@ -1,0 +1,12 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      API_KEY: your-api-key-here-123
+      ACCESS_TOKEN: test-token-1234567890
+    steps:
+      - run: make test

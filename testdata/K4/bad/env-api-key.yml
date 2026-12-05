@@ -1,0 +1,11 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      API_KEY: 9f8e7d6c5b4a3f2e1d0c # want: K4:medium
+    steps:
+      - run: ./deploy.sh
