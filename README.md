@@ -82,9 +82,10 @@ for public repositories; for private ones, set `upload-sarif: "false"` and
 read the step summary.
 
 Pinned by commit SHA, the action builds Kensa from that commit's source with
-the runner's Go (preinstalled on GitHub-hosted runners; about 10 seconds), so
-the code that runs is the code you pinned. Used by a release tag, or with
-`version: v0.1.1`, it downloads that release's binary instead.
+the runner's Go (preinstalled on GitHub-hosted runners; the step takes about
+15 seconds), so the code that runs is the code you pinned. Used by a release
+tag, or with `version: v0.1.1`, it downloads that release's binary instead
+(about 2 seconds).
 
 | Input | Default | Meaning |
 |---|---|---|
