@@ -1,0 +1,12 @@
+# A GitLab token in an API call (a format Kensa has no pattern for).
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: gitlab-token-run
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl --header "PRIVATE-TOKEN: FAKE_SECRET(gitlab-pat)" https://gitlab.com/api/v4/projects

@@ -1,0 +1,13 @@
+# A privileged workflow passes the PR title to a reusable workflow, which
+# pastes the input into a script.
+# Source: GitHub Security Lab, "Untrusted input" (2021), applied to reusable
+# workflows (GitHub Docs, "Reusing workflow configurations").
+name: pr
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  notify:
+    uses: ./.github/workflows/notify.yml
+    with:
+      title: ${{ github.event.pull_request.title }}

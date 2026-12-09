@@ -1,0 +1,13 @@
+# A short, weak admin password in env.
+# Source: CWE-798, Use of Hard-coded Credentials.
+name: short-password-env
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    env:
+      ADMIN_PASSWORD: Welcome1
+    steps:
+      - run: ./seed-admin.sh

@@ -1,0 +1,11 @@
+# A fine-grained GitHub token in a clone URL.
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: github-fine-grained-pat-run
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: git clone https://x-access-token:FAKE_SECRET(github-fine-grained-pat)@github.com/acme-corp/config.git

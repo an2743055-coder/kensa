@@ -1,0 +1,14 @@
+# An issue title in a shell script.
+# Source: GitHub Docs, "Secure use reference" (untrusted input list).
+name: issue-title
+on: 
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "New issue: ${{ github.event.issue.title }}"

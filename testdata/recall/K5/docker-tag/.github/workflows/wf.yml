@@ -1,0 +1,11 @@
+# A container action by image tag.
+# Source: GitHub Docs, "Secure use reference" (pin actions to a full-length commit SHA).
+name: docker-tag
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://example-org/linter:1.4

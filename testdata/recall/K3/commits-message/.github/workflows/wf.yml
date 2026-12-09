@@ -1,0 +1,11 @@
+# A commit message from a push.
+# Source: GitHub Docs, "Secure use reference" (untrusted input list).
+name: commits-message
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.commits[0].message }}"

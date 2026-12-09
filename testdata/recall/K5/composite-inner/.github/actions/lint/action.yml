@@ -1,0 +1,8 @@
+name: lint
+description: Install and run the linter.
+runs:
+  using: composite
+  steps:
+    - uses: example-org/action-setup@v1
+    - shell: bash
+      run: linter ./...

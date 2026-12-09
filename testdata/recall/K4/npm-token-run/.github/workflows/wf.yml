@@ -1,0 +1,11 @@
+# An npm token written to .npmrc.
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: npm-token-run
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "//registry.npmjs.org/:_authToken=FAKE_SECRET(npm-token)" > ~/.npmrc

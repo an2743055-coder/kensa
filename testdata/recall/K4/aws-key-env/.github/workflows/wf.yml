@@ -1,0 +1,14 @@
+# An AWS access key pair in env.
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: aws-key-env
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: FAKE_SECRET(aws-access-key-id)
+      AWS_SECRET_ACCESS_KEY: FAKE_SECRET(aws-secret-access-key)
+    steps:
+      - run: aws s3 sync ./site s3://acme-corp-site

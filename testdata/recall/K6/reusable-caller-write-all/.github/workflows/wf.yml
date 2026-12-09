@@ -1,0 +1,10 @@
+# A job calling a reusable workflow with write-all.
+# Source: GitHub Docs, "Use GITHUB_TOKEN for authentication in workflows".
+name: reusable-caller-write-all
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions: write-all

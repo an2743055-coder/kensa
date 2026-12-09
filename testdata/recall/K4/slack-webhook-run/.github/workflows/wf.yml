@@ -1,0 +1,11 @@
+# A Slack webhook URL in a curl command.
+# Source: GitHub Docs, "Supported secret scanning patterns".
+name: slack-webhook-run
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -X POST -d '{"text":"deployed"}' FAKE_SECRET(slack-webhook)

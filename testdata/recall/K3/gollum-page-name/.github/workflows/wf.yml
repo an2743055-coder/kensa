@@ -1,0 +1,11 @@
+# A wiki page name in a shell script.
+# Source: GitHub Docs, "Secure use reference" (untrusted input list).
+name: gollum-page-name
+on: gollum
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Updated ${{ github.event.pages[0].page_name }}"

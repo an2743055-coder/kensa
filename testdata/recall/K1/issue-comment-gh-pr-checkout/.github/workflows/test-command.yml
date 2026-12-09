@@ -1,0 +1,20 @@
+# A "/test" comment checks out the pull request with gh and runs it.
+# issue_comment runs with secrets, whoever wrote the comment or the PR.
+# Source: GitHub Security Lab, "New vulnerability patterns and mitigation
+# strategies" (2025).
+name: test-command
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/test')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: gh pr checkout ${{ github.event.issue.number }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: make test

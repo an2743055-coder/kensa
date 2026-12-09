@@ -1,0 +1,15 @@
+# A pull_request_target workflow passes the fork's SHA to a reusable
+# workflow, with the repository's secrets; the callee checks it out and runs
+# it.
+# Source: GitHub Security Lab, "Preventing pwn requests" (2021), applied to
+# reusable workflows (GitHub Docs, "Reusing workflow configurations").
+name: pr
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+    secrets: inherit

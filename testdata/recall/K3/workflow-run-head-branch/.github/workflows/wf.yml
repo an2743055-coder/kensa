@@ -1,0 +1,14 @@
+# The triggering run's branch name in a workflow_run workflow.
+# Source: GitHub Security Lab, "Untrusted input" (2021).
+name: workflow-run-head-branch
+on: 
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Built ${{ github.event.workflow_run.head_branch }}"

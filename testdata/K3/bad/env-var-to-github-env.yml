@@ -1,0 +1,15 @@
+name: comment
+on: issue_comment
+permissions:
+  contents: read
+jobs:
+  handle:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          echo "COMMENT<<EOF" >> "$GITHUB_ENV"
+          echo "$BODY" >> "$GITHUB_ENV" # want: K3:high
+          echo "EOF" >> "$GITHUB_ENV"
+      - run: ./scripts/handle-comment.sh

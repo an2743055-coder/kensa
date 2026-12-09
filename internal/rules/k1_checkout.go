@@ -62,6 +62,7 @@ var (
 	pullRefPattern = regexp.MustCompile(`refs/pull/`)
 	ghPRCheckout   = regexp.MustCompile(`\bgh\s+pr\s+checkout\b`)
 	gitFetchPull   = regexp.MustCompile(`\bgit\s+fetch\b[^\n]*\bpull/`)
+	gitFetchLine   = regexp.MustCompile(`\bgit\s+fetch\b[^\n]*`)
 	// gitUseRef puts fetched commits into the working tree. Without it, a
 	// fetch only reads PR commits as data (git show, git diff), which is safe.
 	gitUseRef = regexp.MustCompile(`\bgit\s+(checkout|switch|merge|rebase|cherry-pick|reset\s+--hard|worktree\s+add)(\s|$)`)
@@ -173,14 +174,20 @@ func (r DangerousCheckout) Check(w *workflow.Workflow) []Finding {
 }
 
 // prCheckoutIn finds a command in a script that puts pull request code in
-// the working tree: gh pr checkout, or a fetch of pull/... followed by a
-// checkout, merge or reset.
+// the working tree: gh pr checkout, or a fetch of pull/... or of the pull
+// request's head (git fetch origin ${{ github.event.pull_request.head.sha }})
+// followed by a checkout, merge or reset.
 func prCheckoutIn(script string) []int {
 	if loc := ghPRCheckout.FindStringIndex(script); loc != nil {
 		return loc
 	}
 	if loc := gitFetchPull.FindStringIndex(script); loc != nil && gitUseRef.MatchString(script[loc[1]:]) {
 		return loc
+	}
+	for _, loc := range gitFetchLine.FindAllStringIndex(script, -1) {
+		if hit, _ := readsHead(script[loc[0]:loc[1]]); hit && gitUseRef.MatchString(script[loc[1]:]) {
+			return loc
+		}
 	}
 	return nil
 }

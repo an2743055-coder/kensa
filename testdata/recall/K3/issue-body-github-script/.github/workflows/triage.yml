@@ -1,0 +1,19 @@
+# An issue body in JavaScript run by actions/github-script.
+# Source: GitHub Security Lab, "Untrusted input" (2021).
+name: triage
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  issues: write
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const body = `${{ github.event.issue.body }}`;
+            if (body.includes("crash")) {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: context.issue.number, labels: ["bug"] });
+            }

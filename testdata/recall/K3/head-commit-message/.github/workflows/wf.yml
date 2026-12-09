@@ -1,0 +1,12 @@
+# The head commit's message from a push.
+# Source: GitHub Docs, "Secure use reference" (untrusted input list).
+name: head-commit-message
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if echo "${{ github.event.head_commit.message }}" | grep -q "skip deploy"; then exit 0; fi

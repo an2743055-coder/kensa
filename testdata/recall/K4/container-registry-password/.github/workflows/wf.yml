@@ -1,0 +1,16 @@
+# The password of a private registry, for the job's container.
+# Source: CWE-798, Use of Hard-coded Credentials.
+name: container-registry-password
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    container:
+      image: registry.acme-corp.io/build:1.2
+      credentials:
+        username: ci-bot
+        password: Pq4vT9zXm2Lk8R
+    steps:
+      - run: make

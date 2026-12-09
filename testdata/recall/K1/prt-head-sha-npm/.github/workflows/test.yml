@@ -1,0 +1,17 @@
+# pull_request_target checks out the fork's head commit, then npm runs its
+# package.json scripts with the repository's secrets.
+# Source: GitHub Security Lab, "Preventing pwn requests" (2021).
+name: test
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: npm ci && npm test
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

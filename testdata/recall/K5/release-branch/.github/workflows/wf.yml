@@ -1,0 +1,11 @@
+# A third-party action by release branch.
+# Source: CVE-2025-30066 (an action's tags were moved to malicious code, March 2025).
+name: release-branch
+on: push
+permissions:
+  contents: read
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/deploy@release/v2
