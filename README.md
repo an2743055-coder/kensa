@@ -21,11 +21,11 @@ Add a job like this to a workflow that runs on `push` and `pull_request`:
       security-events: write # findings go to Security > Code scanning
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: an2743055-coder/kensa@ad17004d7deafd928b65d6be83943beb3492a93b # v0.1.1
+      - uses: an2743055-coder/kensa@ea70667ca0eb9f160b0440fb245020c05438b7c1 # v0.1.2
 ```
 
 The job fails on findings of severity `high` or worse. Pin Kensa by commit
-SHA, as above: used by tag (`@v0.1.1`), it would report itself (K5).
+SHA, as above: used by tag (`@v0.1.2`), it would report itself (K5).
 
 ## What it finds
 
@@ -71,7 +71,7 @@ jobs:
       security-events: write # to upload results to code scanning
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: an2743055-coder/kensa@ad17004d7deafd928b65d6be83943beb3492a93b # v0.1.1
+      - uses: an2743055-coder/kensa@ea70667ca0eb9f160b0440fb245020c05438b7c1 # v0.1.2
         with:
           fail-on: high # critical, high, medium, low, info or none
 ```
@@ -84,7 +84,7 @@ read the step summary.
 Pinned by commit SHA, the action builds Kensa from that commit's source with
 the runner's Go (preinstalled on GitHub-hosted runners; the step takes about
 15 seconds), so the code that runs is the code you pinned. Used by a release
-tag, or with `version: v0.1.1`, it downloads that release's binary instead
+tag, or with `version: v0.1.2`, it downloads that release's binary instead
 (about 2 seconds).
 
 | Input | Default | Meaning |
@@ -94,12 +94,12 @@ tag, or with `version: v0.1.1`, it downloads that release's binary instead
 | `min-severity` | `info` | Leave out findings below this |
 | `upload-sarif` | `true` | Send results to code scanning |
 | `sarif-file` | `kensa.sarif` | Where the SARIF report is written |
-| `version` | | A release to download (`v0.1.1`) instead of building the pinned commit |
+| `version` | | A release to download (`v0.1.2`) instead of building the pinned commit |
 
 To upload the SARIF report yourself, for example with other results:
 
 ```yaml
-      - uses: an2743055-coder/kensa@ad17004d7deafd928b65d6be83943beb3492a93b # v0.1.1
+      - uses: an2743055-coder/kensa@ea70667ca0eb9f160b0440fb245020c05438b7c1 # v0.1.2
         with:
           upload-sarif: "false"
           fail-on: none
@@ -116,7 +116,7 @@ binaries for Linux, macOS and Windows (amd64 and arm64) and their SHA-256
 checksums:
 
 ```sh
-gh release download v0.1.1 --repo an2743055-coder/kensa -p kensa_linux_amd64 -p checksums.txt
+gh release download v0.1.2 --repo an2743055-coder/kensa -p kensa_linux_amd64 -p checksums.txt
 sha256sum --check --ignore-missing checksums.txt
 install kensa_linux_amd64 ~/.local/bin/kensa
 ```
