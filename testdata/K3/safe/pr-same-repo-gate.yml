@@ -1,0 +1,11 @@
+# Titles of pull requests from this repository's own branches are written by people who can push.
+name: title
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  title:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.pull_request.title }}"

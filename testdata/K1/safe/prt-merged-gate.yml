@@ -1,0 +1,16 @@
+# Runs after a maintainer merged the pull request: its code is in the base branch now.
+name: merge message
+on:
+  pull_request_target:
+    types: [closed]
+permissions:
+  contents: read
+jobs:
+  message:
+    if: github.repository == 'acme/app' && github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - run: node scripts/merge-message.js

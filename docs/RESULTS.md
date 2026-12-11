@@ -2,15 +2,16 @@
 
 Two measurements, each reproducible from this repository:
 
-- **Recall** (what Kensa misses): 86 minimal vulnerable repositories,
-  written from public write-ups. Kensa v0.1.2 finds **74 of 86 (86%)**.
+- **Recall** (what Kensa misses): 87 minimal vulnerable repositories,
+  written from public write-ups. Kensa finds **75 of 87 (86%)**
+  (v0.1.2: 74 of 86).
 - **Precision** (how many findings are right): Kensa scanned the workflows of
   GitHub's 150 most-starred repositories and its findings were checked by
   hand: **47 of 49 correct (96%)**.
 
 ## Recall: what Kensa misses
 
-[testdata/recall](../testdata/recall) holds 86 minimal repositories, each with
+[testdata/recall](../testdata/recall) holds 87 minimal repositories, each with
 one known problem for one check. They were written from public write-ups and
 GitHub's documentation (GitHub Security Lab's *Keeping your GitHub Actions and
 workflows secure* series, CodeQL query help, Datadog Security Labs, GitHub's
@@ -26,13 +27,13 @@ back) without this page being updated.
 
 | Check | Cases | Found | Recall | Severity of what was found |
 |---|---|---|---|---|
-| K1 dangerous-checkout | 15 | 13 | 87% | 10 critical, 1 high, 1 medium, 1 info |
+| K1 dangerous-checkout | 16 | 14 | 88% | 11 critical, 1 high, 1 medium, 1 info |
 | K2 oidc-broad-trust | 13 | 12 | 92% | 7 critical, 4 medium, 1 low |
 | K3 script-injection | 24 | 21 | 88% | 14 high, 7 medium |
 | K4 hardcoded-secret | 17 | 13 | 76% | 9 high, 4 medium |
 | K5 unpinned-action | 10 | 9 | 90% | 7 high, 1 medium, 1 low |
 | K6 excessive-permissions | 7 | 6 | 86% | 3 medium, 3 low |
-| **All** | **86** | **74** | **86%** | |
+| **All** | **87** | **75** | **86%** | |
 
 ### Before and after
 
@@ -56,6 +57,29 @@ Five of the 17 misses were cheap to fix and are fixed in v0.1.2:
 Each fix also has a must-flag and a must-not-flag file in the test corpus.
 On the 150 repositories below, the fixes add 13 findings, all checked by hand
 and all correct (see [the real-world scan](#what-v012-changed)).
+
+### After v0.1.2: gates and checkout's own protection
+
+Two changes to K1 and K3, from reading the workflows of 100 active projects
+by hand (see [below](#a-second-check-100-active-projects)):
+
+- **Gates are read as logic, not as words.** v0.1.2 skipped a `workflow_run`
+  job when its `if:` merely contained `workflow_run.event == 'push'`, even as
+  one side of `||`. Now every path through the condition must be gated. That
+  is a recall fix: the new case `K1/workflow-run-gate-or` (`event == 'push'
+  || conclusion == 'success'`, which lets a fork's run through) was missed by
+  v0.1.2 and is found now. The same reading adds two gates for
+  `pull_request_target` (a branch of this repository; a merged pull request),
+  counts gates on jobs listed in `needs:`, and lets K3 drop the events a gate
+  rules out.
+- **actions/checkout now refuses fork code** in `pull_request_target` and
+  `workflow_run` runs unless a step sets `allow-unsafe-pr-checkout: true`
+  (v7, and backports down to v2 that the major tags point to; see
+  [RULES.md](RULES.md#k1)). Kensa no longer reports checkouts that checkout
+  itself refuses. Nine K1 cases used `actions/checkout` v7.0.1 without the
+  opt-in, so on today's GitHub their checkout fails before any fork code
+  runs. Each now sets `allow-unsafe-pr-checkout: true`, the form a vulnerable
+  workflow must take today; they are found as before.
 
 ### The 12 misses
 
@@ -152,6 +176,39 @@ day. The only differences are K6:
 The K1, K3 and K4 fixes found nothing new in these repositories. With v0.1.1
 the totals were the same as above except K6: 312 findings (305 `low`), 66
 repositories.
+
+### A second check: 100 active projects
+
+After v0.1.2, Kensa scanned the workflows of 100 active projects with at
+least 3,000 stars and open "good first issue" labels, 20 each in Go, Python,
+TypeScript, JavaScript and Rust (1,671 files, all parsed). Every K1 and K3
+finding of severity `medium` or worse was read by hand, with v0.1.2 and with
+the changes above:
+
+| | v0.1.2 | now |
+|---|---|---|
+| K1 critical | 15 | 12 |
+| K1 high | 8 | 7 |
+| K1 medium | 2 | 1 |
+| K1 info | 19 | 17 |
+| K3 high | 6 | 5 |
+| K3 medium | 6 | 6 |
+
+- **9 findings removed, all 9 correctly**: 3 checkouts that actions/checkout
+  refuses (a major tag or v7.0.1 without the opt-in), 2 jobs gated to this
+  repository's own branches, 1 to merged pull requests, 2 `workflow_run` jobs
+  gated to pushes on one side of `||` and manual runs on the other, and 1 K3
+  finding behind the same kind of gate.
+- **1 critical lowered to high**: a job that `needs:` a job gated on a
+  maintainer's comment.
+- **1 new critical**, which v0.1.2 skipped because the gate's words appeared
+  in the condition: `event == 'push' || event == 'pull_request'` lets fork
+  runs through, and the job opts in to checking out the fork's commit. Its
+  maintainers document that later steps only read the files; whether any of
+  them executes fork content needs a closer look, so it is not counted as a
+  confirmed problem.
+
+K2, K4, K5 and K6 findings did not change.
 
 ### Precision, checked by hand
 

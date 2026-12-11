@@ -1,0 +1,14 @@
+# The same-repository check sits inside (... || ...), so labelling any fork's PR runs its code.
+name: test
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event.pull_request.draft == false && (github.event.pull_request.head.repo.full_name == github.repository || github.event.action == 'labeled')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # want: K1:critical
+      - run: make test

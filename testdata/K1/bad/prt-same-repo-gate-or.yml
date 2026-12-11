@@ -1,0 +1,14 @@
+# The same-repository check is on one side of || only: a "safe to test" label lets a fork in.
+name: test
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'safe to test')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # want: K1:high
+      - run: make test

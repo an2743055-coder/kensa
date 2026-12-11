@@ -67,9 +67,6 @@ var (
 	// fetch only reads PR commits as data (git show, git diff), which is safe.
 	gitUseRef = regexp.MustCompile(`\bgit\s+(checkout|switch|merge|rebase|cherry-pick|reset\s+--hard|worktree\s+add)(\s|$)`)
 	gateWords = regexp.MustCompile(`(?i)labels|author_association|github\.actor\b|github\.triggering_actor|permission`)
-	// sameRepoGate limits a workflow_run job to runs from this repository's
-	// own branches, where the checked-out code is not a fork's.
-	sameRepoGate = regexp.MustCompile(`(?i)workflow_run\.event\s*==\s*'(push|schedule|workflow_dispatch|release)'|workflow_run\.head_repository\.full_name\s*==\s*github\.repository|workflow_run\.head_repository\.fork\s*==\s*false|!\s*github\.event\.workflow_run\.head_repository\.fork`)
 	// prTriggers are events whose runs check out a fork's code, so a
 	// workflow_run fired by them carries the fork's head_sha.
 	prTriggers = []string{"pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment"}
@@ -99,15 +96,19 @@ func (r DangerousCheckout) Check(w *workflow.Workflow) []Finding {
 
 	var out []Finding
 	for _, j := range w.Jobs {
-		if trig == "workflow_run" && j.If != nil && sameRepoGate.MatchString(j.If.Str) {
-			continue // only runs for this repository's own pushes
-		}
 		for i, s := range j.Steps {
+			// Only runs for this repository's own branches, or for merged
+			// pull requests: the code is not an outsider's.
+			if gatedFor(w, j, s, trig, true) {
+				continue
+			}
 			var reason string
 			var at workflow.Pos
 			unclear, sameScript := false, false
 
 			switch {
+			case s.Uses != nil && isCheckout(s.Uses.Str) && checkoutRefuses(w, s, trig):
+				// actions/checkout itself refuses to check out this fork code.
 			case s.Uses != nil && isCheckout(s.Uses.Str):
 				for _, key := range []string{"ref", "repository"} {
 					v, ok := s.With[key]
@@ -154,7 +155,7 @@ func (r DangerousCheckout) Check(w *workflow.Workflow) []Finding {
 			if kind == "none" {
 				continue // checked out but nothing runs: the files are only read
 			}
-			gated := (j.If != nil && gateWords.MatchString(j.If.Str)) || (s.If != nil && gateWords.MatchString(s.If.Str))
+			gated := stepOnlyIf(w, j, s, gateWords.MatchString)
 			sev, tail := Critical, "and later steps run code from it"
 			switch {
 			case kind == "action":
@@ -217,6 +218,113 @@ func privilegedTrigger(w *workflow.Workflow) string {
 		}
 	}
 	return ""
+}
+
+// prCommits are the commits actions/checkout recognises as a fork's pull
+// request code and refuses to check out (see its unsafe-pr-checkout-helper).
+var prCommits = []string{
+	"github.event.pull_request.head.sha",
+	"github.event.pull_request.merge_commit_sha",
+	"github.event.workflow_run.head_sha",
+	"github.event.workflow_run.head_commit.id",
+}
+
+// prRepos are the fork repositories it refuses to check out.
+var prRepos = []string{
+	"github.event.pull_request.head.repo.full_name",
+	"github.event.workflow_run.head_repository.full_name",
+}
+
+// checkoutRefuses reports whether actions/checkout will itself refuse this
+// step's checkout of fork code, so that nothing of the fork's runs.
+//
+// Since June 2026 (v7.0.0, backported as v6.1.0, v5.1.0, v4.4.0, v3.7.0 and
+// v2.8.0, which the major tags @v2 to @v7 now point to), checkout fails in a
+// pull_request_target or workflow_run run when asked for the fork's commit,
+// a refs/pull/ ref or the fork's repository, unless the step sets
+// allow-unsafe-pr-checkout. It does not stop a checkout by branch name
+// (github.head_ref), which Kensa still reports.
+func checkoutRefuses(w *workflow.Workflow, s *workflow.Step, trig string) bool {
+	if trig != "pull_request_target" && trig != "workflow_run" {
+		return false
+	}
+	if v, ok := s.With["allow-unsafe-pr-checkout"]; ok && !strings.EqualFold(strings.TrimSpace(v.Str), "false") {
+		return false // opted in, or an expression that may be true
+	}
+	if !checkoutBlocksForks(s.Uses.Str, w.Line(s.Uses.Pos.Line)) {
+		return false
+	}
+	matches := func(val string, names []string) bool {
+		for _, e := range expr.Find(val) {
+			for _, ref := range expr.Refs(e.Body) {
+				for _, n := range names {
+					if expr.Match(ref, n) {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	if v, ok := s.With["repository"]; ok && matches(v.Str, prRepos) {
+		return true
+	}
+	if v, ok := s.With["ref"]; ok && (pullRefPattern.MatchString(v.Str) || matches(v.Str, prCommits)) {
+		return true
+	}
+	return false
+}
+
+var (
+	majorTag   = regexp.MustCompile(`^v(\d+)$`)
+	versionTag = regexp.MustCompile(`^v(\d+)\.(\d+)(?:\.\d+)?$`)
+	// versionComment is the version written after a SHA pin: `@<sha> # v7.0.1`.
+	versionComment = regexp.MustCompile(`#\s*(v\d+(?:\.\d+){0,2})\b`)
+)
+
+// firstBlocking is the first minor release of each major version of
+// actions/checkout that refuses fork pull request code by default.
+var firstBlocking = map[int]int{2: 8, 3: 7, 4: 4, 5: 1, 6: 1}
+
+// checkoutBlocksForks reports whether the actions/checkout version a step
+// uses refuses fork pull request code. A SHA pin is judged by its version
+// comment; without one, Kensa cannot tell and assumes it does not.
+func checkoutBlocksForks(uses, sourceLine string) bool {
+	_, ref, _ := strings.Cut(strings.TrimSpace(uses), "@")
+	if fullSHA.MatchString(ref) {
+		m := versionComment.FindStringSubmatch(sourceLine)
+		if m == nil {
+			return false
+		}
+		ref = m[1]
+	}
+	if ref == "main" {
+		return true
+	}
+	if m := majorTag.FindStringSubmatch(ref); m != nil {
+		major := atoi(m[1])
+		return major >= 2 // the major tags were moved to the blocking releases
+	}
+	if m := versionTag.FindStringSubmatch(ref); m != nil {
+		major, minor := atoi(m[1]), atoi(m[2])
+		if major >= 7 {
+			return true
+		}
+		first, ok := firstBlocking[major]
+		return ok && minor >= first
+	}
+	return false
+}
+
+func atoi(s string) int {
+	n := 0
+	for _, c := range s {
+		if n > 1000 {
+			return n
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
 }
 
 func isCheckout(uses string) bool {

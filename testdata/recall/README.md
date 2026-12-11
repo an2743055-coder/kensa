@@ -41,7 +41,7 @@ docs/RESULTS.md as it says.
 
 ## Cases
 
-### K1 dangerous-checkout (15)
+### K1 dangerous-checkout (16)
 
 | Case | Problem | Source |
 |---|---|---|
@@ -57,6 +57,7 @@ docs/RESULTS.md as it says.
 | issue-comment-api-head-sha | the head SHA comes from the API through a step output, then is checked out | GHSL-4 |
 | issue-comment-git-fetch | a `/build` comment fetches `pull/N/head` and checks it out | GHSL-4 |
 | workflow-run-head-sha | `workflow_run` (fired by a `pull_request` workflow) checks out `head_sha` and builds | GHSL-1 |
+| workflow-run-gate-or | the same, behind `if: event == 'push' \|\| conclusion == 'success'`, which a fork's successful run passes | GHSL-1 |
 | workflow-run-head-branch-repo | the same, by the fork's repository and branch name | GHSL-1 |
 | workflow-run-artifact-exec | `workflow_run` downloads the PR build's artifact and runs a script from it | GHSL-1, GHSL-4 |
 | reusable-checkout-input | `pull_request_target` passes `head.sha` and its secrets to a reusable workflow that checks it out and runs it | GHSL-1, DOCS-REUSE |

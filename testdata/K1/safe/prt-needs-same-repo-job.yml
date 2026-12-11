@@ -1,0 +1,19 @@
+# The build job needs a job that only runs for this repository's branches, so it is skipped for forks.
+name: build
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  check:
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: make

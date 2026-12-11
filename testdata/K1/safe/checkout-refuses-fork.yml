@@ -1,0 +1,14 @@
+# actions/checkout v7 (and v6.1, v5.1, v4.4, v3.7, v2.8) refuses to check out a
+# fork's commit here unless allow-unsafe-pr-checkout is set: the job fails first.
+name: preview
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: npm ci && npm run build

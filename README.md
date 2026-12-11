@@ -209,7 +209,7 @@ above, ideally with a reason:
   they must never panic.
 - **CLI tests**: exit codes, flags, suppression comments, and the SARIF fields
   code scanning requires.
-- **Recall set**: [testdata/recall/](testdata/recall) has 86 minimal
+- **Recall set**: [testdata/recall/](testdata/recall) has 87 minimal
   vulnerable repositories written from public write-ups, scanned as
   `kensa scan` would scan them. CI fails if one Kensa finds goes missing, or
   if the results below change without [docs/RESULTS.md](docs/RESULTS.md).
@@ -220,7 +220,7 @@ above, ideally with a reason:
 
 ## Measured results
 
-- **Recall: 74 of 86 known problems found (86%).** The 86 cases come from
+- **Recall: 75 of 87 known problems found (86%).** The 87 cases come from
   GitHub Security Lab, CodeQL, Datadog Security Labs and GitHub's
   documentation. v0.1.1 found 69 (80%); five of its misses are fixed in
   v0.1.2. The 12 left are listed with reasons: mostly values passed between

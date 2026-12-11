@@ -46,8 +46,37 @@ only reads PR commits as data (`git show`, `git diff`) is not flagged.
 A `workflow_run` workflow is dangerous only when a workflow that fires it runs
 for pull requests (then `head_sha` is the fork's commit). Kensa looks up the
 workflows named in `workflow_run: workflows:` in the same scan and checks their
-triggers. Jobs gated with `github.event.workflow_run.event == 'push'` or
-`head_repository.full_name == github.repository` are skipped.
+triggers.
+
+**Gates.** A job or step is skipped when its `if:` lets only trusted code
+through, on every path: with `if: a || b`, both sides must be gated, and a
+gate counts only as a whole `&&` part (`x && (gate || y)` is not gated). A
+side that requires another event (`github.event_name == 'workflow_dispatch'
+&& ...`) needs no gate. The gates are:
+
+- `pull_request_target`: `github.event.pull_request.head.repo.full_name ==
+  github.repository` (or `!github.event.pull_request.head.repo.fork`): a
+  branch of this repository, whose author can already push; and
+  `github.event.pull_request.merged == true`: code a maintainer has merged.
+- `workflow_run`: `github.event.workflow_run.event == 'push'` (or
+  `schedule`, `workflow_dispatch`, `release`), or
+  `head_repository.full_name == github.repository`.
+
+A gate on a job that this job `needs:` counts too: when that job is skipped,
+so is this one (unless its `if:` uses `always()`, `failure()` or
+`cancelled()`). The same holds for the label, actor or permission checks that
+lower a finding to `high`.
+
+**actions/checkout refuses fork code.** Since June 2026, `actions/checkout`
+fails in a `pull_request_target` or `workflow_run` run that asks for the
+fork's commit (`head.sha`, `merge_commit_sha`, `workflow_run.head_sha`), a
+`refs/pull/...` ref or the fork's repository, unless the step sets
+`allow-unsafe-pr-checkout: true`. That is v7.0.0 and later, and the backports
+v6.1.0, v5.1.0, v4.4.0, v3.7.0 and v2.8.0, which the major tags `@v2` to `@v7`
+now point to. Kensa does not report such a checkout. It still reports one
+that opts in, an older exact release (`@v4.1.7`), a SHA pin without a version
+comment (it cannot tell the version), and a checkout by branch name
+(`github.head_ref`), which checkout does not stop.
 
 | Severity | When |
 |---|---|
