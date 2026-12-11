@@ -1,0 +1,14 @@
+# The push check is on one side of || only: a fork's pull request run reaches the script.
+name: report
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  report:
+    if: github.event.workflow_run.event == 'push' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Built ${{ github.event.workflow_run.head_branch }}" # want: K3:high

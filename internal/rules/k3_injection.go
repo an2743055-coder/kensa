@@ -34,12 +34,12 @@ func (r ScriptInjection) Check(w *workflow.Workflow) []Finding {
 	for _, j := range w.Jobs {
 		for _, s := range j.Steps {
 			if s.Run != nil {
-				out = append(out, r.scan(w, s, *s.Run, "run")...)
-				out = append(out, r.envFile(w, s)...)
+				out = append(out, r.scan(w, j, s, *s.Run, "run")...)
+				out = append(out, r.envFile(w, j, s)...)
 			}
 			if s.Uses != nil && isGithubScript(s.Uses.Str) {
 				if v, ok := s.With["script"]; ok {
-					out = append(out, r.scan(w, s, v, "script")...)
+					out = append(out, r.scan(w, j, s, v, "script")...)
 				}
 			}
 		}
@@ -47,11 +47,15 @@ func (r ScriptInjection) Check(w *workflow.Workflow) []Finding {
 	return out
 }
 
-func (r ScriptInjection) scan(w *workflow.Workflow, s *workflow.Step, v workflow.Value, where string) []Finding {
+func (r ScriptInjection) scan(w *workflow.Workflow, j *workflow.Job, s *workflow.Step, v workflow.Value, where string) []Finding {
 	var out []Finding
 	seen := map[string]bool{} // one finding per line and value, even if it is used twice there
 	for _, e := range expr.Find(v.Str) {
 		t, ok := tainted(w, e.Body)
+		if ok {
+			t.events = ungated(w, j, s, t.events)
+			ok = len(t.events) > 0
+		}
 		if !ok {
 			continue
 		}
@@ -92,7 +96,7 @@ var (
 // breaks, so its second line can set any variable for the later steps
 // (BASH_ENV, NODE_OPTIONS, LD_PRELOAD), which then run the outsider's code.
 // Titles and branch names cannot hold line breaks and are not reported.
-func (r ScriptInjection) envFile(w *workflow.Workflow, s *workflow.Step) []Finding {
+func (r ScriptInjection) envFile(w *workflow.Workflow, j *workflow.Job, s *workflow.Step) []Finding {
 	script := s.Run.Str
 	if !strings.Contains(script, "GITHUB_ENV") || randomDelimiter.MatchString(script) {
 		return nil
@@ -112,6 +116,10 @@ func (r ScriptInjection) envFile(w *workflow.Workflow, s *workflow.Step) []Findi
 				continue
 			}
 			t, ok := taintedMultiline(w, v.Str)
+			if ok {
+				t.events = ungated(w, j, s, t.events)
+				ok = len(t.events) > 0
+			}
 			if !ok {
 				continue
 			}
@@ -155,4 +163,18 @@ func envName(path string) string {
 		}
 	}
 	return strings.ToUpper(strings.ReplaceAll(strings.Join(keep, "_"), "-", "_"))
+}
+
+// ungated drops the events for which the step is gated to this repository's
+// own branches (a pull request from a branch of it, a workflow_run fired by
+// its own pushes): there the text comes from people who can already push.
+// Merged pull requests do not count: their titles are still an outsider's.
+func ungated(w *workflow.Workflow, j *workflow.Job, s *workflow.Step, events []string) []string {
+	var keep []string
+	for _, e := range events {
+		if !gatedFor(w, j, s, e, false) {
+			keep = append(keep, e)
+		}
+	}
+	return keep
 }

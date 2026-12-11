@@ -1,0 +1,15 @@
+# head_branch of a run fired by a push to this repository is one of its own branches.
+name: publish
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Publishing ${{ github.event.workflow_run.head_branch }}"

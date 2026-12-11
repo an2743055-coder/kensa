@@ -1,0 +1,15 @@
+# Only pull requests from branches of this repository run the job; their
+# authors can already push, so their code is not an outsider's.
+name: lint
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  lint:
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: npm ci && npm run lint

@@ -87,9 +87,20 @@ type Job struct {
 	Pos         Pos
 	If          *Value
 	Permissions *Permissions
-	Uses        *Value // a reusable workflow call, `jobs.<id>.uses`
-	Environment string // `environment:`, which can require a reviewer's approval
+	Uses        *Value   // a reusable workflow call, `jobs.<id>.uses`
+	Environment string   // `environment:`, which can require a reviewer's approval
+	Needs       []string // jobs that must succeed first, `needs:`
 	Steps       []*Step
+}
+
+// Job returns the job with this ID, or nil.
+func (w *Workflow) Job(id string) *Job {
+	for _, j := range w.Jobs {
+		if j.ID == id {
+			return j
+		}
+	}
+	return nil
 }
 
 // Step is one entry under `steps:`.
@@ -236,6 +247,8 @@ func job(k, v *yaml.Node) *Job {
 			j.Permissions = permissions(jk, jv)
 		case "uses":
 			j.Uses = value(jv)
+		case "needs":
+			j.Needs = events(jv) // a job ID or a list of them, same shapes as `on`
 		case "environment":
 			if jv.Kind == yaml.MappingNode {
 				for ek, ev := range pairs(jv) {

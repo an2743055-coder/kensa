@@ -1,0 +1,19 @@
+# The build job needs a job gated on a label: still a race (push after the label), so high.
+name: build
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  approve:
+    if: contains(github.event.pull_request.labels.*.name, 'ok-to-test')
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo approved
+  build:
+    needs: approve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # want: K1:high
+      - run: make

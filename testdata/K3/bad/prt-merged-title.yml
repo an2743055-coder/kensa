@@ -1,0 +1,13 @@
+# Merging accepts the code, not the title: an outsider still wrote it.
+name: changelog
+on:
+  pull_request_target:
+    types: [closed]
+permissions:
+  contents: read
+jobs:
+  note:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "- ${{ github.event.pull_request.title }}" >> notes.md # want: K3:high

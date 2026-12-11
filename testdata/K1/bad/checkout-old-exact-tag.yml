@@ -1,0 +1,13 @@
+# An exact release from before the protection (v4.1.7 < v4.4.0) still checks out the fork.
+name: preview
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.1.7 # want: K5:low
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # want: K1:critical
+      - run: npm ci && npm run build
