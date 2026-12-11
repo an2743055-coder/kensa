@@ -38,3 +38,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: gh release create "$TAG" dist/* --title "$TAG" --generate-notes
+
+  # The same release as a container image: ghcr.io/an2743055-coder/kensa:<tag> and :latest.
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and push linux/amd64 and linux/arm64
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx build --push \
+            --platform linux/amd64,linux/arm64 \
+            --build-arg VERSION="$TAG" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.version="$TAG" \
+            --tag "$image:$TAG" --tag "$image:latest" .

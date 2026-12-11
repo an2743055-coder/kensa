@@ -42,6 +42,45 @@ jobs:
         with:
           fail-on: low
 
+  # The install script and the container image, as README tells people to use them.
+  install-script:
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the latest release
+        run: ./install.sh --download --dir "$RUNNER_TEMP/dl" && "$RUNNER_TEMP/dl/kensa" scan --fail-on none .
+      - name: Build this checkout
+        run: ./install.sh --dir "$RUNNER_TEMP/src" && "$RUNNER_TEMP/src/kensa" scan --fail-on low .
+
+  install-script-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the latest release, then build this checkout
+        shell: pwsh
+        run: |
+          ./install.ps1 -Download -NoPath -InstallDir "$env:RUNNER_TEMP\dl"
+          & "$env:RUNNER_TEMP\dl\kensa.exe" scan -fail-on none .
+          ./install.ps1 -NoPath -InstallDir "$env:RUNNER_TEMP\src"
+          & "$env:RUNNER_TEMP\src\kensa.exe" scan -fail-on low .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  docker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t kensa .
+      - run: docker run --rm -v "$PWD:/src" kensa scan -fail-on low
+
   # Installs the action the two ways users get it, on a runner without
   # setup-go: built from source (what pinning a commit SHA does) and as a
   # release binary (what a release tag or `version:` does).
