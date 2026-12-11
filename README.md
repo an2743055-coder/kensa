@@ -111,18 +111,52 @@ To upload the SARIF report yourself, for example with other results:
 
 ## Use it on your machine
 
-Each [release](https://github.com/an2743055-coder/kensa/releases) has
-binaries for Linux, macOS and Windows (amd64 and arm64) and their SHA-256
-checksums:
+### Install
+
+**Linux and macOS**, into `~/.local/bin`:
 
 ```sh
-gh release download v0.1.1 --repo an2743055-coder/kensa -p kensa_linux_amd64 -p checksums.txt
-sha256sum --check --ignore-missing checksums.txt
-install kensa_linux_amd64 ~/.local/bin/kensa
+curl -sSfL https://raw.githubusercontent.com/an2743055-coder/kensa/main/install.sh | sh
 ```
 
-Or build it with Go 1.24 or later:
-`go install github.com/an2743055-coder/kensa/cmd/kensa@latest`.
+**Windows** (PowerShell), into `%LOCALAPPDATA%\Programs\kensa`, added to
+your user PATH:
+
+```powershell
+irm https://raw.githubusercontent.com/an2743055-coder/kensa/main/install.ps1 | iex
+```
+
+Both download the latest [release](https://github.com/an2743055-coder/kensa/releases)
+binary for your system (Linux, macOS and Windows, amd64 and arm64) and check
+it against the release's SHA-256 checksums before installing it. Set
+`KENSA_VERSION=v0.1.2` for a given release, or `KENSA_INSTALL_DIR` for
+another folder.
+
+**From a clone**, the same scripts build that checkout when Go 1.24 or later
+is installed (and download the release otherwise):
+
+```sh
+git clone https://github.com/an2743055-coder/kensa && cd kensa
+./install.sh          # Linux, macOS
+.\install.ps1         # Windows
+```
+
+**With Go**: `go install github.com/an2743055-coder/kensa/cmd/kensa@latest`
+(into `$(go env GOPATH)/bin`).
+
+**With Docker**, nothing to install; the image is a few MB and runs on
+amd64 and arm64:
+
+```sh
+docker run --rm -v "$PWD:/src" ghcr.io/an2743055-coder/kensa scan
+docker run --rm -v "$PWD:/src" ghcr.io/an2743055-coder/kensa scan -format sarif > kensa.sarif
+```
+
+In PowerShell, use `-v "${PWD}:/src"`. The container runs as an
+unprivileged user, so write reports to standard output as above rather than
+with `-o`.
+
+### Run
 
 ```sh
 kensa scan                          # the current repository

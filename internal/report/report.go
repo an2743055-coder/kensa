@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"runtime/debug"
 	"strings"
 
 	"github.com/an2743055-coder/kensa/internal/rules"
@@ -12,7 +13,18 @@ import (
 )
 
 // Version is set at build time with -ldflags "-X .../report.Version=v1.2.3".
+// Without it, `go install .../cmd/kensa@v1.2.3` still knows its version from
+// the module information Go embeds in the binary.
 var Version = "v0.0.0-dev"
+
+func init() {
+	if Version != "v0.0.0-dev" {
+		return
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && strings.HasPrefix(info.Main.Version, "v") {
+		Version = info.Main.Version
+	}
+}
 
 const infoURI = "https://github.com/an2743055-coder/kensa"
 
